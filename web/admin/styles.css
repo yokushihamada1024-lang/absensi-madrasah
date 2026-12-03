@@ -371,4 +371,10 @@ td:has(> pre), td.wrap { white-space: normal; }
 /* Kolom Aksi: judul & tombol di tengah kolom, diberi jarak dari kolom sebelumnya. */
 th.actions, td.actions { text-align: center; padding-left: 28px; padding-right: 28px; width: 1%; }
 td.actions .row-actions, td.actions .btns { justify-content: center; }
+/* Tombol aksi di sel tabel: berjajar, lebar sama, tanpa bayangan hover (bayangan terpotong tepi tabel). */
+td .btns:has(> .btn-act) { flex-wrap: nowrap; gap: 8px; }
+td .btn-act { --a-shadow: none; --a-shadow-h: none; flex: none; min-width: 120px; }
+/* Label di tengah tombol (bukan di tengah sisa ruang): imbangi lebar ikon+celah di kiri dengan margin kanan. */
+td .btn-act .act-label { flex: 1; text-align: center; }
+td .act-sm .act-label { margin-right: 25px; }
 th.center, td.center { text-align: center; }
