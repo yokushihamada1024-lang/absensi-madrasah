@@ -14,6 +14,7 @@ from api.schemas import (
     PERIOD_RE,
     ManualIn,
     NamedItemsIn,
+    NoteIn,
     OpenSessionIn,
     RateIn,
     ReasonIn,
@@ -23,13 +24,14 @@ from api.schemas import (
     UserCreateIn,
     UserPatchIn,
     attendance_out,
+    request_out,
     session_out,
     user_out,
 )
 from api.state import AppContext
 from core import audit, payroll, slip
 from core.models import AppError, NamedItem, Rate, SessionDef, Settings, User
-from core.repo.base import AttendanceFilter
+from core.repo.base import AttendanceFilter, RequestFilter
 from core.security import hash_pin
 from core.timeutil import parse_hhmm, period_bounds, period_label, period_of, to_iso, wib_date
 
@@ -91,7 +93,8 @@ def sessions_today(c: AppContext = Depends(ctx)) -> dict:
                 "attended": sum(1 for a in rows if s and a.session_id == s.session_id)}
         out.append(item)
     return {"date": today.isoformat(), "sessions": out,
-            "location_set": c.repo.settings.get().location_set}
+            "location_set": c.repo.settings.get().location_set,
+            "pending_requests": len(c.repo.requests.list(RequestFilter(status="pending")))}
 
 
 # --- guru/user --------------------------------------------------------------
@@ -300,6 +303,36 @@ def manual_attendance(body: ManualIn, admin: User = Depends(require_admin), c: A
 def void_attendance(attendance_id: str, body: ReasonIn, admin: User = Depends(require_admin),
                     c: AppContext = Depends(ctx)) -> dict:
     return attendance_out(c.svc.void(admin, attendance_id, body.reason), admin=True)
+
+
+# --- absen susulan ----------------------------------------------------------
+
+
+@router.get("/requests")
+def list_requests(status: str | None = Query(default="pending", pattern="^(pending|approved|rejected|all)$"),
+                  c: AppContext = Depends(ctx)) -> list[dict]:
+    names = _names(c)
+    rows = c.repo.requests.list(RequestFilter(status=None if status == "all" else status, limit=300))
+    users = {u.user_id: u.name for u in c.repo.users.list()}
+    out = []
+    for r in rows:
+        d = request_out(r, names)
+        d["decided_by_name"] = users.get(r.decided_by, r.decided_by) if r.decided_by else None
+        out.append(d)
+    return out
+
+
+@router.post("/requests/{request_id}/approve")
+def approve_request(request_id: str, body: NoteIn, admin: User = Depends(require_admin),
+                    c: AppContext = Depends(ctx)) -> dict:
+    r, a = c.reqs.approve(admin, request_id, body.note)
+    return {"request": request_out(r, _names(c)), "attendance": attendance_out(a, admin=True)}
+
+
+@router.post("/requests/{request_id}/reject")
+def reject_request(request_id: str, body: ReasonIn, admin: User = Depends(require_admin),
+                   c: AppContext = Depends(ctx)) -> dict:
+    return request_out(c.reqs.reject(admin, request_id, body.reason), _names(c))
 
 
 # --- penggajian -------------------------------------------------------------

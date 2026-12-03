@@ -5,7 +5,18 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from api.auth import client_ip, ctx, current_user, issue_access_token, require_guru
-from api.schemas import PERIOD_RE, ConfirmIn, LoginIn, ScanIn, SubmitIn, attendance_out, session_out, user_out
+from api.schemas import (
+    PERIOD_RE,
+    ConfirmIn,
+    LoginIn,
+    RequestIn,
+    ScanIn,
+    SubmitIn,
+    attendance_out,
+    request_out,
+    session_out,
+    user_out,
+)
 from api.state import AppContext
 from core.attendance import ScanResult, compute_status, scan_window
 from core.models import AppError, User
@@ -93,6 +104,7 @@ def me_summary(
         "estimated_gross": line.gross,
         "today": {"date": today.isoformat(), "sessions": today_sessions},
         "button_checkin": c.repo.settings.get().allow_button_checkin,
+        "request_max_days": c.repo.settings.get().request_max_days,
     }
 
 
@@ -153,3 +165,21 @@ def attendance_submit(body: SubmitIn, user: User = Depends(require_guru), c: App
     out = attendance_out(a)
     out["session_name"] = _def_names(c).get(a.code, a.code)
     return out
+
+
+# --- absen susulan --------------------------------------------------------------
+
+
+@router.get("/me/requests")
+def my_requests(user: User = Depends(require_guru), c: AppContext = Depends(ctx)) -> dict:
+    return {
+        "max_days": c.repo.settings.get().request_max_days,
+        "today": wib_date(c.clock()).isoformat(),
+        "items": [request_out(r, _def_names(c)) for r in c.reqs.list_mine(user)],
+    }
+
+
+@router.post("/attendance/requests", status_code=201)
+def create_request(body: RequestIn, user: User = Depends(require_guru), c: AppContext = Depends(ctx)) -> dict:
+    r = c.reqs.create(user, body.date, body.code, body.kelas, body.mapel, body.reason, body.time)
+    return request_out(r, _def_names(c))

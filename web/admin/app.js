@@ -9,6 +9,7 @@ import { pageAbsensi } from "./pages/absensi.js";
 import { pagePenggajian } from "./pages/penggajian.js";
 import { pagePengaturan } from "./pages/pengaturan.js";
 import { pageLog } from "./pages/log.js";
+import { pageSusulan } from "./pages/susulan.js";
 
 const TOKEN_KEY = "absensi_admin_token";
 const root = document.getElementById("app");
@@ -16,6 +17,14 @@ const nav = document.getElementById("nav");
 const who = document.getElementById("who");
 const slowBanner = document.getElementById("slow-banner");
 const avatar = document.getElementById("avatar");
+const reqBadge = document.getElementById("req-badge");
+
+/** Jumlah absen susulan yang menunggu, di menu. Diperbarui oleh halaman yang sudah memuat angkanya. */
+export function setRequestBadge(n) {
+  reqBadge.hidden = !n;
+  reqBadge.textContent = n ? String(n) : "";
+  reqBadge.setAttribute("aria-label", n ? `${n} menunggu` : "");
+}
 
 function initials(name) {
   return String(name || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
@@ -110,7 +119,7 @@ function pageLogin() {
 }
 
 const ROUTES = {
-  "/dashboard": pageDashboard, "/sesi": pageSesi, "/guru": pageGuru, "/absensi": pageAbsensi,
+  "/dashboard": pageDashboard, "/sesi": pageSesi, "/guru": pageGuru, "/absensi": pageAbsensi, "/susulan": pageSusulan,
   "/penggajian": pagePenggajian, "/pengaturan": pagePengaturan, "/log": pageLog,
 };
 

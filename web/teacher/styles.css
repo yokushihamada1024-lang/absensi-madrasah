@@ -123,7 +123,9 @@ main .btn:not(.btn-link):not(.btn-sm) { width: 100%; min-height: 52px; padding: 
 .row > * { flex: 1; }
 .stack > * + * { margin-top: 10px; }
 label { margin: 14px 0 6px; }
-input[type=text], input[type=password], input[type=number], select { padding: 13px 14px; min-height: 50px; }
+input[type=text], input[type=password], input[type=number], input[type=time], select { padding: 13px 14px; min-height: 50px; }
+textarea { padding: 12px 14px; resize: vertical; }
+.req-send { margin-top: 18px; }
 
 /* ---------- Login ---------- */
 .login-hero {

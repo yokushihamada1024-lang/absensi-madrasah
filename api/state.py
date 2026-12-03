@@ -8,6 +8,7 @@ from api.config import AppConfig
 from api.ratelimit import LoginRateLimiter
 from core.attendance import AttendanceService
 from core.repo.base import Repository
+from core.requests import RequestService
 from core.timeutil import Clock
 
 
@@ -17,4 +18,5 @@ class AppContext:
     repo: Repository
     clock: Clock
     svc: AttendanceService
+    reqs: RequestService
     limiter: LoginRateLimiter

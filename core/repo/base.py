@@ -9,6 +9,7 @@ from datetime import date
 from core.models import (
     Attempt,
     Attendance,
+    AttendanceRequest,
     AuditEntry,
     NamedItem,
     Payslip,
@@ -34,6 +35,10 @@ SCHEMA: dict[str, list[str]] = {
         "attendance_id", "session_id", "date", "code", "user_id", "teacher_name", "kelas", "mapel",
         "scanned_at", "submitted_at", "lat", "lng", "accuracy_m", "distance_m", "status", "late_min",
         "rate_snapshot", "source", "voided", "void_reason", "voided_by", "ticket_id",
+    ],
+    "attendance_requests": [
+        "request_id", "user_id", "teacher_name", "date", "code", "kelas", "mapel", "time_hhmm", "reason",
+        "status", "created_at", "decided_at", "decided_by", "decision_note", "attendance_id",
     ],
     "attempts": ["ts", "user_id", "session_id", "reason", "distance_m", "accuracy_m", "detail"],
     "payslips": [
@@ -152,6 +157,34 @@ class AttendanceRepo(ABC):
     def update(self, a: Attendance) -> None: ...
 
 
+class DuplicateRequestError(Exception):
+    """Sudah ada pengajuan pending untuk (user_id, date, code)."""
+
+
+@dataclass
+class RequestFilter:
+    status: str | None = None
+    user_id: str | None = None
+    date_from: date | None = None
+    limit: int = 200
+
+
+class RequestRepo(ABC):
+    @abstractmethod
+    def get(self, request_id: str) -> AttendanceRequest | None: ...
+
+    @abstractmethod
+    def list(self, f: RequestFilter | None = None) -> list[AttendanceRequest]:
+        """Terbaru (created_at) lebih dulu."""
+
+    @abstractmethod
+    def add(self, r: AttendanceRequest) -> None:
+        """Raise DuplicateRequestError jika sudah ada pending untuk (user_id, date, code)."""
+
+    @abstractmethod
+    def update(self, r: AttendanceRequest) -> None: ...
+
+
 class AttemptRepo(ABC):
     @abstractmethod
     def add(self, a: Attempt) -> None: ...
@@ -189,6 +222,7 @@ class Repository:
     rates: RateRepo
     sessions: SessionRepo
     attendance: AttendanceRepo
+    requests: RequestRepo
     attempts: AttemptRepo
     payslips: PayslipRepo
     audit: AuditRepo

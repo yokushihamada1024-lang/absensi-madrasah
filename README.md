@@ -2,8 +2,8 @@
 
 Guru absen dengan **scan QR** yang tampil di layar admin dan berganti tiap 30 detik. Absen hanya sah dalam **radius 100 m** dari titik madrasah. Gaji dihitung otomatis dari **jumlah pertemuan × tarif**, lalu admin mencetak **slip gaji PDF**.
 
-- **PWA Guru** (`web/teacher`): login, scan QR, pilih kelas & mapel, lihat kehadiran dan estimasi gaji bulan berjalan. Bisa dipasang ke layar utama HP.
-- **Admin Web** (`web/admin`): buka/tutup sesi dengan QR berputar, kelola guru & tarif, titik lokasi di peta OpenStreetMap, input manual/void absensi (dengan alasan + audit), rekap gaji, slip PDF/ZIP, finalisasi periode, log.
+- **PWA Guru** (`web/teacher`): login, scan QR, pilih kelas & mapel, lihat kehadiran dan estimasi gaji bulan berjalan., ajukan **absen susulan** bila lupa absen. Bisa dipasang ke layar utama HP.
+- **Admin Web** (`web/admin`): buka/tutup sesi dengan QR berputar, kelola guru & tarif, titik lokasi di peta OpenStreetMap, input manual/void absensi (dengan alasan + audit), setujui/tolak absen susulan dari guru, rekap gaji, slip PDF/ZIP, finalisasi periode, log.
 - **API** (`api/`, FastAPI): satu-satunya komponen yang menyentuh database **Supabase Postgres**.
 
 Dokumen lain: [ARCHITECTURE.md](ARCHITECTURE.md) (alur & modul), [DECISIONS.md](DECISIONS.md) (keputusan teknis & alasannya), [PROMPT.md](PROMPT.md) (spesifikasi awal), [web/VENDOR.md](web/VENDOR.md) (library pihak ketiga).

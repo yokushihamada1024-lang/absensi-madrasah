@@ -30,6 +30,8 @@ h3 { font-size: 1rem; margin: 0 0 6px; }
 .nav a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
 .nav a:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--brass-300); }
 .nav a.active { background: rgba(255, 255, 255, .1); color: #fff; font-weight: 600; }
+.nav-badge { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--brass-300);
+  color: var(--ink); font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
 .nav a.active svg { color: var(--brass-300); opacity: 1; }
 .nav a::before { /* penanda halaman aktif: bilah kuningan */
   content: ""; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0;

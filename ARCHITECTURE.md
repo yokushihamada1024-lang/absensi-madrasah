@@ -44,6 +44,7 @@ Admin (layar QR)                  API                                Guru (PWA)
 | `core/geo.py` | haversine, validasi lokasi |
 | `core/models.py` | model pydantic (User, Rate, SessionInstance, Attendance, …) + `AppError` |
 | `core/attendance.py` | sesi (buka/tutup/QR), scan, submit, input manual, void |
+| `core/requests.py` | absen susulan: guru mengajukan (H-N, sesi sudah selesai), admin setujui (→ `manual_entry`) / tolak |
 | `core/payroll.py` | tarif berlaku, rekap periode, finalisasi/buka kembali |
 | `core/slip.py` | slip gaji PDF (reportlab) + ZIP |
 | `core/repo/base.py` | interface repository per entitas |

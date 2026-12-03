@@ -97,6 +97,31 @@ create unique index if not exists attendance_ticket
 create index if not exists attendance_date on absensi.attendance (date);
 create index if not exists attendance_user_date on absensi.attendance (user_id, date);
 
+-- Absen susulan: guru mengajukan (lupa absen), admin menyetujui/menolak. Disetujui → baris attendance
+-- source='manual' (attendance_id diisi). Baris tidak pernah dihapus.
+create table if not exists absensi.attendance_requests (
+    request_id    text primary key,
+    user_id       text not null references absensi.users (user_id),
+    teacher_name  text not null,
+    date          date not null,
+    code          text not null,
+    kelas         text not null,
+    mapel         text not null,
+    time_hhmm     text not null default '' check (time_hhmm = '' or time_hhmm ~ '^[0-2][0-9]:[0-5][0-9]$'),
+    reason        text not null,
+    status        text not null check (status in ('pending', 'approved', 'rejected')),
+    created_at    timestamptz not null,
+    decided_at    timestamptz,
+    decided_by    text not null default '',
+    decision_note text not null default '',
+    attendance_id text not null default ''
+);
+-- Maksimal 1 pengajuan menunggu per guru per sesi: dijamin oleh database.
+create unique index if not exists attendance_requests_one_pending
+    on absensi.attendance_requests (user_id, date, code) where status = 'pending';
+create index if not exists attendance_requests_status on absensi.attendance_requests (status, created_at desc);
+create index if not exists attendance_requests_user on absensi.attendance_requests (user_id, created_at desc);
+
 create table if not exists absensi.attempts (
     id         bigserial primary key,
     ts         timestamptz not null,
@@ -144,6 +169,7 @@ alter table absensi.users             enable row level security;
 alter table absensi.rates             enable row level security;
 alter table absensi.session_instances enable row level security;
 alter table absensi.attendance        enable row level security;
+alter table absensi.attendance_requests enable row level security;
 alter table absensi.attempts          enable row level security;
 alter table absensi.payslips          enable row level security;
 alter table absensi.audit_log         enable row level security;
