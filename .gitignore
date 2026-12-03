@@ -31,3 +31,6 @@ out/
 Thumbs.db
 .vscode/
 .idea/
+
+# Arsip referensi desain (lokal saja, ~240 MB) — lihat docs/DESIGN-SYSTEM.md
+design-reference/

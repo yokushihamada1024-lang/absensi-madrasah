@@ -9,6 +9,7 @@
 ```
 
 - Frontend = vanilla JS (ES modules), tanpa build framework. `web/shared/` disalin ke tiap site saat build; `config.js` dibuat dari env `API_BASE_URL`.
+- Tampilan = design system bersama (token, komponen, aturan) di [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md); fitur UI baru wajib mengikutinya.
 - API = FastAPI sinkron (threadpool). Logika bisnis ada di `core/` dan tidak tahu FastAPI maupun gspread.
 - Data = Supabase Postgres (free tier, session pooler) lewat `PostgresRepository` (produksi) atau `InMemoryRepository` (test/dev). Tabel di schema `absensi`, RLS aktif tanpa policy.
 
@@ -52,7 +53,7 @@ Admin (layar QR)                  API                                Guru (PWA)
 | `core/repo/postgres.py` | PostgresRepository (psycopg 3, pool kecil) |
 | `db/schema.sql` | skema Postgres idempoten (`scripts.migrate`) |
 | `api/` | FastAPI: config, auth (argon2, JWT, rate-limit), deps, routers, middleware keamanan |
-| `web/shared/` | `api.js` (timeout 90 dtk + retry), `format.js` |
+| `web/shared/` | `api.js` (timeout 90 dtk + retry), `format.js`, `fx.js` (komponen UI), `base.css` (token design system), `fonts/` |
 | `web/teacher/` | PWA guru (login, beranda, scan, konfirmasi, riwayat), manifest, service worker, `vendor/qr-scanner` |
 | `web/admin/` | admin web (dashboard, sesi & QR, guru, absensi, pengaturan + peta OSM, penggajian, log), `vendor/leaflet` |
 | `scripts/` | `migrate`, `create_admin`, `simulate_day`, `dev_server`, `build_web`, `make_icons` |

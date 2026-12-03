@@ -235,7 +235,8 @@ core/            logika bisnis murni (token QR, geofence, absensi, penggajian, s
   repo/          base.py (interface), memory.py + tables.py (InMemory), postgres.py (Supabase)
 api/             FastAPI: config, auth, rate-limit, middleware keamanan, routers (guru, admin, dev)
 db/schema.sql    skema Postgres (idempoten)
-web/shared/      api.js (timeout 90 dtk + retry), format.js — disalin ke tiap site saat build
+web/shared/      api.js, format.js, fx.js, base.css (token design system), fonts/ — disalin ke tiap site saat build
+docs/DESIGN-SYSTEM.md  pegangan tampilan (palet teal-terakota, token, komponen) untuk UI baru
 web/teacher/     PWA guru (index.html, app.js, scanner.js, sw.js, manifest, icons/, vendor/qr-scanner)
 web/admin/       Admin Web (index.html, app.js, ui.js, pages/, vendor/leaflet)
 scripts/         migrate, create_admin, simulate_day, dev_server, dev_seed, build_web, make_icons
