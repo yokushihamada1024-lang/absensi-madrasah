@@ -37,6 +37,7 @@ function settingsCard(s) {
   const grace = input({ type: "number", min: "0", max: "180", value: s.grace_min });
   const early = input({ type: "number", min: "0", max: "180", value: s.early_open_min });
   const rotate = input({ type: "number", min: "10", max: "300", value: s.qr_rotate_sec });
+  const reqDays = input({ type: "number", min: "0", max: "31", value: s.request_max_days ?? 7 });
   const btnCheckin = optToggle("allow-button", !!s.allow_button_checkin, "Izinkan absen tanpa QR (tombol konfirmasi)",
     "Cadangan bila layar QR atau kamera HP guru bermasalah. Guru tetap harus berada di dalam radius dan di jam sesi. "
     + "Lebih rawan GPS palsu daripada QR, jadi aktifkan seperlunya. Absen lewat tombol ditandai “Tombol” di halaman Absensi.");
@@ -60,6 +61,9 @@ function settingsCard(s) {
       field("Toleransi telat (menit)", grace),
       field("Buka scan sebelum mulai (menit)", early),
       field("Rotasi QR (detik)", rotate)),
+    el("div", { class: "inline" },
+      field("Absen susulan maks (hari ke belakang)", reqDays,
+        "Guru yang lupa absen bisa mengajukan susulan sampai H-N; Anda yang menyetujui. 0 = fitur dimatikan.")),
     btnCheckin.row,
     autoOpen.row,
     cardFoot(save));
@@ -140,6 +144,7 @@ function settingsCard(s) {
         madrasah_name: name.value.trim(), lat: la, lng: lo, radius_m: num(radius.value), max_accuracy_m: num(acc.value),
         grace_min: num(grace.value), early_open_min: num(early.value), qr_rotate_sec: num(rotate.value),
         allow_button_checkin: btnCheckin.input.checked, auto_open_sessions: autoOpen.input.checked,
+        request_max_days: num(reqDays.value) ?? 7,
       } });
       toast("Pengaturan disimpan.");
     } catch (err) {

@@ -39,8 +39,8 @@ def clock() -> FakeClock:
     return c
 
 
-PG_TABLES = ["audit_log", "payslips", "attempts", "attendance", "session_instances", "rates", "users",
-             "kelas", "mapel", "session_defs", "settings"]
+PG_TABLES = ["audit_log", "payslips", "attempts", "attendance_requests", "attendance", "session_instances", "rates",
+             "users", "kelas", "mapel", "session_defs", "settings"]
 
 
 @pytest.fixture(scope="session")

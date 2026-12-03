@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 Role = Literal["admin", "guru"]
 Status = Literal["on_time", "late"]
 Source = Literal["scan", "manual", "button"]  # button = konfirmasi tanpa QR (fallback)
+RequestStatus = Literal["pending", "approved", "rejected"]
 
 
 class AppError(Exception):
@@ -34,6 +35,7 @@ class Settings(BaseModel):
     early_open_min: int = Field(20, ge=0, le=180)
     allow_button_checkin: bool = False  # fallback: absen tanpa QR, tetap wajib di dalam radius
     auto_open_sessions: bool = False  # fallback: sesi dibuka sistem sesuai jadwal bila admin belum membuka
+    request_max_days: int = Field(7, ge=0, le=31)  # absen susulan: guru boleh mengajukan s.d. H-N; 0 = nonaktif
     timezone: str = "Asia/Jakarta"
 
     @field_validator("lat")
@@ -131,6 +133,26 @@ class Attendance(BaseModel):
     void_reason: str = ""
     voided_by: str = ""
     ticket_id: str = ""
+
+
+class AttendanceRequest(BaseModel):
+    """Pengajuan absen susulan oleh guru (lupa absen). Disetujui admin → baris attendance source=manual."""
+
+    request_id: str
+    user_id: str
+    teacher_name: str
+    date: date
+    code: str
+    kelas: str
+    mapel: str
+    time_hhmm: str = ""  # kosong = jam mulai sesi
+    reason: str
+    status: RequestStatus = "pending"
+    created_at: datetime
+    decided_at: datetime | None = None
+    decided_by: str = ""
+    decision_note: str = ""
+    attendance_id: str = ""
 
 
 class Attempt(BaseModel):

@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from core.models import (
     Attempt,
     Attendance,
+    AttendanceRequest,
     AuditEntry,
     NamedItem,
     Payslip,
@@ -33,10 +34,13 @@ from core.repo.base import (
     AttendanceRepo,
     AuditRepo,
     DuplicateAttendanceError,
+    DuplicateRequestError,
     MetaRepo,
     PayslipRepo,
     RateRepo,
     Repository,
+    RequestFilter,
+    RequestRepo,
     SessionRepo,
     SettingsRepo,
     UserRepo,
@@ -280,6 +284,34 @@ class TAttendanceRepo(_Keyed, AttendanceRepo):
         self._update(a)
 
 
+class TRequestRepo(_Keyed, RequestRepo):
+    tab, key, model = "attendance_requests", "request_id", AttendanceRequest
+
+    def get(self, request_id: str) -> AttendanceRequest | None:
+        return next((r for _, r in self._all() if r.request_id == request_id), None)
+
+    def list(self, f: RequestFilter | None = None) -> list[AttendanceRequest]:
+        f = f or RequestFilter()
+        out = [r for _, r in self._all()
+               if (not f.status or r.status == f.status) and (not f.user_id or r.user_id == f.user_id)
+               and (not f.date_from or r.date >= f.date_from)]
+        out.sort(key=lambda r: r.created_at, reverse=True)
+        return out[: f.limit]
+
+    def add(self, r: AttendanceRequest) -> None:
+        # Meniru partial unique index Postgres: 1 pending per (user_id, date, code).
+        with self.b.write_lock():
+            if r.status == "pending":
+                for _, x in self._all(fresh=True):
+                    if (x.status == "pending" and x.user_id == r.user_id and x.date == r.date
+                            and x.code == r.code):
+                        raise DuplicateRequestError(r.request_id)
+            self.b.append(self.tab, to_row(r))
+
+    def update(self, r: AttendanceRequest) -> None:
+        self._update(r)
+
+
 class TAttemptRepo(_Base, AttemptRepo):
     def add(self, a: Attempt) -> None:
         self.b.append("attempts", to_row(a))
@@ -324,6 +356,7 @@ def build_repository(backend: TableBackend) -> Repository:
         rates=TRateRepo(backend),
         sessions=TSessionRepo(backend),
         attendance=TAttendanceRepo(backend),
+        requests=TRequestRepo(backend),
         attempts=TAttemptRepo(backend),
         payslips=TPayslipRepo(backend),
         audit=TAuditRepo(backend),

@@ -1,6 +1,6 @@
 import { api } from "../shared/api.js";
 import { tanggal, todayWib, wibParts } from "../shared/format.js";
-import { go, mount, onLeave, refresh } from "../app.js";
+import { go, mount, onLeave, refresh, setRequestBadge } from "../app.js";
 import { act, alertBox, el, icon, loading, statusPill, table } from "../ui.js";
 import { countUp } from "../shared/fx.js";
 
@@ -33,6 +33,7 @@ export async function pageDashboard() {
         state),
       counter(s.code, s.attended, " hadir"));
   });
+  setRequestBadge(sess.pending_requests);
   const failed = attempts.length;
   const failCard = el("div", { class: "card stat " + (failed ? "tone-warn" : "tone-ok") },
     el("div", { class: "stat-top" }, el("span", { class: "stat-ico" }, icon(failed ? "alert" : "shield")),
@@ -46,6 +47,8 @@ export async function pageDashboard() {
       act("qr", "Buka layar Sesi & QR", { variant: "primary", size: "lg", onclick: () => go("/sesi") })),
     sess.location_set ? null : alertBox("warn", "Koordinat madrasah belum diisi — sesi tidak bisa dibuka. ",
       el("a", { href: "#/pengaturan" }, "Buka Pengaturan")),
+    sess.pending_requests ? alertBox("warn", `${sess.pending_requests} pengajuan absen susulan menunggu keputusan. `,
+      el("a", { href: "#/susulan" }, "Tinjau sekarang")) : null,
     el("div", { class: "grid grid-3" }, ...cards, failCard),
     el("h2", {}, "Sudah absen hari ini"),
     table([

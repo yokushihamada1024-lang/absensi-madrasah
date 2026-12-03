@@ -7,7 +7,7 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from core.models import Attendance, SessionInstance, User
+from core.models import Attendance, AttendanceRequest, SessionInstance, User
 from core.timeutil import to_iso, wib_hhmm
 
 USERNAME_RE = re.compile(r"^[a-z0-9._-]{3,32}$")
@@ -114,6 +114,7 @@ class SettingsIn(Strict):
     early_open_min: int = Field(ge=0, le=180)
     allow_button_checkin: bool = False
     auto_open_sessions: bool = False
+    request_max_days: int = Field(default=7, ge=0, le=31)
 
 
 class NamedItemIn(Strict):
@@ -173,6 +174,30 @@ class ReasonIn(Strict):
     reason: str = Field(min_length=1, max_length=500)
 
 
+class RequestIn(Strict):
+    """Pengajuan absen susulan oleh guru."""
+
+    date: date
+    code: str = Field(min_length=1, max_length=6)
+    kelas: str = Field(min_length=1, max_length=64)
+    mapel: str = Field(min_length=1, max_length=64)
+    time: str | None = None
+    reason: str = Field(min_length=1, max_length=500)
+
+    @field_validator("time")
+    @classmethod
+    def _time(cls, v: str | None) -> str | None:
+        if v in (None, ""):
+            return None
+        if not HHMM_RE.match(v):
+            raise ValueError("format jam HH:MM")
+        return v
+
+
+class NoteIn(Strict):
+    note: str = Field(default="", max_length=500)
+
+
 # --- response ---------------------------------------------------------------
 
 
@@ -228,3 +253,23 @@ def attendance_out(a: Attendance, admin: bool = False) -> dict:
             void_reason=a.void_reason, voided_by=a.voided_by,
         )
     return out
+
+
+def request_out(r: AttendanceRequest, names: dict[str, str] | None = None) -> dict:
+    return {
+        "request_id": r.request_id,
+        "user_id": r.user_id,
+        "teacher_name": r.teacher_name,
+        "date": r.date.isoformat(),
+        "code": r.code,
+        "session_name": (names or {}).get(r.code, r.code),
+        "kelas": r.kelas,
+        "mapel": r.mapel,
+        "time_hhmm": r.time_hhmm or None,
+        "reason": r.reason,
+        "status": r.status,
+        "created_at": to_iso(r.created_at),
+        "decided_at": to_iso(r.decided_at) if r.decided_at else None,
+        "decision_note": r.decision_note,
+        "attendance_id": r.attendance_id or None,
+    }

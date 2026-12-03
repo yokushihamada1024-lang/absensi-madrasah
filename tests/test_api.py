@@ -395,3 +395,56 @@ def test_auto_open_via_summary(env):
     assert [s["code"] for s in active] == ["S1"]
     audit = client.get("/api/admin/audit", headers=ha).json()
     assert audit[0]["action"] == "session.auto_open" and audit[0]["actor_name"] == "sistem"
+
+
+def test_attendance_request_flow_via_api(env):
+    client, _, clock = env
+    ha, hg = login(client, "admin"), login(client, "gurua")
+    body = {"date": "2026-11-12", "code": "S1", "kelas": "Ali", "mapel": "Iqra", "time": "13:40", "reason": "HP mati"}
+    # Admin tidak bisa mengajukan; guru tidak bisa memproses.
+    assert client.post("/api/attendance/requests", headers=ha, json=body).status_code == 403
+    r = client.post("/api/attendance/requests", headers=hg, json=body)
+    assert r.status_code == 201, r.text
+    rid = r.json()["request_id"]
+    assert r.json()["status"] == "pending" and r.json()["session_name"] == "Sesi 1"
+    assert client.post("/api/attendance/requests", headers=hg, json=body).json()["error"]["code"] == "REQUEST_PENDING"
+    assert client.get("/api/admin/requests", headers=hg).status_code == 403
+    assert client.post(f"/api/admin/requests/{rid}/approve", headers=hg, json={}).status_code == 403
+
+    assert client.get("/api/admin/sessions/today", headers=ha).json()["pending_requests"] == 1
+    pending = client.get("/api/admin/requests", headers=ha).json()
+    assert [p["request_id"] for p in pending] == [rid] and pending[0]["teacher_name"] == "Guru A"
+
+    r = client.post(f"/api/admin/requests/{rid}/approve", headers=ha, json={"note": "ok"})
+    assert r.status_code == 200, r.text
+    assert r.json()["request"]["status"] == "approved" and r.json()["attendance"]["source"] == "manual"
+    assert r.json()["attendance"]["status"] == "late"
+    assert client.get("/api/admin/requests", headers=ha).json() == []
+    done = client.get("/api/admin/requests?status=approved", headers=ha).json()
+    assert done[0]["decided_by_name"] == "Admin"
+    mine = client.get("/api/me/requests", headers=hg).json()
+    assert mine["max_days"] == 7 and mine["items"][0]["status"] == "approved"
+    summary = client.get("/api/me/summary", headers=hg).json()
+    assert summary["meetings"] == 1 and summary["request_max_days"] == 7
+
+    # Tolak wajib alasan.
+    r2 = client.post("/api/attendance/requests", headers=hg, json={**body, "code": "S2", "time": None}).json()
+    assert client.post(f"/api/admin/requests/{r2['request_id']}/reject", headers=ha,
+                       json={"reason": ""}).status_code == 422
+    r = client.post(f"/api/admin/requests/{r2['request_id']}/reject", headers=ha, json={"reason": "tidak ada jadwal"})
+    assert r.json()["status"] == "rejected" and r.json()["decision_note"] == "tidak ada jadwal"
+    assert client.get("/api/admin/requests?status=bogus", headers=ha).status_code == 422
+
+
+def test_request_max_days_setting_via_api(env):
+    client, _, _ = env
+    ha = login(client, "admin")
+    s = client.get("/api/admin/settings", headers=ha).json()
+    assert s["request_max_days"] == 7
+    s.pop("timezone", None)
+    r = client.put("/api/admin/settings", headers=ha, json={**s, "request_max_days": 0})
+    assert r.status_code == 200 and r.json()["request_max_days"] == 0
+    hg = login(client, "gurua")
+    r = client.post("/api/attendance/requests", headers=hg, json={
+        "date": "2026-11-12", "code": "S1", "kelas": "Ali", "mapel": "Iqra", "reason": "x"})
+    assert r.json()["error"]["code"] == "REQUESTS_DISABLED"

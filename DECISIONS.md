@@ -70,6 +70,8 @@ Keputusan Sheets di bawah yang **tidak berlaku lagi**: D14, D15, D16, D30 (dan b
 | D34 | Rate-limiter memori | Entri kedaluwarsa dibersihkan bila jumlah kunci > 5.000. | Mencegah memori membengkak oleh percobaan login dengan username acak. |
 | D35 | Token QR kanonik | Token ditolak bila encoding base64url/slot tidak kanonik (bit sisa base64 dimodifikasi). | Ditemukan oleh test acak: base64 Python menerima beberapa ejaan untuk byte yang sama. Bukan pemalsuan, tetapi token kini punya tepat satu bentuk sah. |
 
+| D36 | Absen susulan (guru lupa absen) | Guru mengajukan dari PWA (`/susulan`); admin menyetujui/menolak di menu **Susulan**. Persetujuan memanggil `manual_entry` yang sudah ada (tarif saat itu, status telat dari jam yang diisi, periode final, 1 absensi valid per sesi, audit), jadi tidak ada jalur tulis absensi kedua. Batas: maks H-`request_max_days` (default 7, 0 = nonaktif), sesi harus sudah selesai atau ditutup admin, jam (opsional) harus di jendela sesi. 1 pengajuan *pending* per (guru, tanggal, sesi) dijamin partial unique index. Pengajuan ditolak wajib beralasan; guru boleh mengajukan ulang. Absensi hasil susulan tercatat `source=manual` (bukan nilai baru) agar tidak mengubah constraint & rekap; jejaknya ada di audit (`request.*` + `attendance.manual` dengan alasan "Absen susulan…"). | Yang tahu dirinya lupa absen adalah guru, bukan admin; sistem tidak punya jadwal mengajar per guru sehingga tidak bisa menebak siapa yang lupa. |
+
 ## Usulan (tidak dibangun)
 
 - Ekspor backup Sheets otomatis (Apps Script time-driven trigger) — saat ini hanya didokumentasikan sebagai langkah manual.

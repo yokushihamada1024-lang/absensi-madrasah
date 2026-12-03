@@ -18,6 +18,7 @@ from api.state import AppContext
 from core.attendance import AttendanceService
 from core.models import AppError
 from core.repo.base import Repository
+from core.requests import RequestService
 from core.timeutil import Clock, system_clock, to_iso
 
 log = logging.getLogger("absensi")
@@ -55,11 +56,13 @@ def create_app(config: AppConfig | None = None, repo: Repository | None = None, 
         redoc_url=None,
         openapi_url="/openapi.json" if config.is_dev else None,
     )
+    svc = AttendanceService(repo, clock, config.qr_master_key, config.jwt_secret)
     app.state.ctx = AppContext(
         config=config,
         repo=repo,
         clock=clock,
-        svc=AttendanceService(repo, clock, config.qr_master_key, config.jwt_secret),
+        svc=svc,
+        reqs=RequestService(svc),
         limiter=LoginRateLimiter(clock),
     )
 

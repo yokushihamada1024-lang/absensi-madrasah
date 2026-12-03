@@ -22,6 +22,7 @@ from core.models import (
     AppError,
     Attempt,
     Attendance,
+    AttendanceRequest,
     AuditEntry,
     NamedItem,
     Payslip,
@@ -37,10 +38,13 @@ from core.repo.base import (
     AttendanceRepo,
     AuditRepo,
     DuplicateAttendanceError,
+    DuplicateRequestError,
     MetaRepo,
     PayslipRepo,
     RateRepo,
     Repository,
+    RequestFilter,
+    RequestRepo,
     SessionRepo,
     SettingsRepo,
     UserRepo,
@@ -313,6 +317,41 @@ class PgAttendanceRepo(_R, AttendanceRepo):
                     self._vals(a, cols) + [a.attendance_id])
 
 
+class PgRequestRepo(_R, RequestRepo):
+    COLS = _cols(AttendanceRequest)
+
+    def get(self, request_id: str) -> AttendanceRequest | None:
+        r = self.db.one(f"select * from {S}.attendance_requests where request_id = %s", (request_id,))
+        return _model(AttendanceRequest, r) if r else None
+
+    def list(self, f: RequestFilter | None = None) -> list[AttendanceRequest]:
+        f = f or RequestFilter()
+        where, params = [], []
+        for col, op, val in (("status", "=", f.status), ("user_id", "=", f.user_id), ("date", ">=", f.date_from)):
+            if val:
+                where.append(f"{col} {op} %s")
+                params.append(val)
+        sql = f"select * from {S}.attendance_requests"
+        if where:
+            sql += " where " + " and ".join(where)
+        sql += " order by created_at desc limit %s"
+        return [_model(AttendanceRequest, r) for r in self.db.all(sql, [*params, f.limit])]
+
+    def add(self, r: AttendanceRequest) -> None:
+        from psycopg import errors
+
+        try:
+            self.db.run(_insert_sql("attendance_requests", self.COLS), [getattr(r, c) for c in self.COLS])
+        except errors.UniqueViolation as e:
+            raise DuplicateRequestError(r.request_id) from e
+
+    def update(self, r: AttendanceRequest) -> None:
+        cols = [c for c in self.COLS if c != "request_id"]
+        sets = ", ".join(f"{c} = %s" for c in cols)
+        self.db.run(f"update {S}.attendance_requests set {sets} where request_id = %s",
+                    [getattr(r, c) for c in cols] + [r.request_id])
+
+
 class PgAttemptRepo(_R, AttemptRepo):
     COLS = _cols(Attempt)
 
@@ -360,6 +399,7 @@ def PostgresRepository(dsn: str | None = None, db: Database | None = None) -> Re
         rates=PgRateRepo(db),
         sessions=PgSessionRepo(db),
         attendance=PgAttendanceRepo(db),
+        requests=PgRequestRepo(db),
         attempts=PgAttemptRepo(db),
         payslips=PgPayslipRepo(db),
         audit=PgAuditRepo(db),

@@ -60,6 +60,10 @@ h3 { font-size: 1rem; margin: 0 0 6px; }
 .nav a:focus-visible { outline: none; box-shadow: var(--ring); }
 .nav a.active { background: var(--brand-50); color: var(--brand-700); font-weight: 700; box-shadow: inset 3px 0 0 var(--brand); }
 .nav a.active svg { color: var(--brand); }
+/* Jumlah pengajuan susulan yang menunggu: lencana terakota. */
+.nav-badge { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--accent);
+  color: #fff; font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.nav-badge[hidden] { display: none; }
 .nav-foot { margin-top: auto; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm);
   display: grid; gap: 10px; background: var(--surface-2); }
 .who-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }

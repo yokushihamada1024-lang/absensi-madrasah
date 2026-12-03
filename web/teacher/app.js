@@ -14,7 +14,7 @@ const slowBanner = document.getElementById("slow-banner");
 const netBanner = document.getElementById("net-banner");
 
 const state = { user: null, meta: null, scan: null, result: null, cleanup: [], devFake: null, installEvt: null,
-  buttonCheckin: false, onRevalidated: null };
+  buttonCheckin: false, onRevalidated: null, flash: null };
 
 configureApi({
   storage: {
@@ -345,6 +345,9 @@ async function pageHome() {
           ? el("div", { class: "dates" }, s.dates.map((d) => el("span", { class: "date-chip" }, tanggalPendek(d))))
           : el("p", { class: "muted small" }, "Belum ada kehadiran bulan ini.")),
       el("button", { class: "btn btn-ghost", onclick: () => go("/riwayat") }, icon("history"), "Lihat riwayat"),
+      s.request_max_days > 0
+        ? el("button", { class: "btn btn-ghost", onclick: () => go("/susulan") }, icon("edit"), "Lupa absen? Ajukan susulan")
+        : null,
       installCard(),
     ].filter(Boolean)); // replaceChildren mengubah null jadi teks "null"
     if (animate) {
@@ -843,10 +846,105 @@ async function showHistory(month, nav) {
   }
 }
 
+// --- halaman: Absen susulan (lupa absen → diajukan, admin yang menyetujui) -------
+
+const REQ_STATUS = { pending: ["pill-info", "Menunggu"], approved: ["pill-ok", "Disetujui"], rejected: ["pill-err", "Ditolak"] };
+
+function shiftDate(iso, days) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+async function pageRequest() {
+  view(topbar(true), loading());
+  let data;
+  let meta;
+  try {
+    [data, meta] = await Promise.all([api("/api/me/requests"), ensureMeta()]);
+  } catch (err) {
+    view(SAME, topbar(true), errorBox(err), el("button", { class: "btn", onclick: () => render() }, "Coba lagi"));
+    return;
+  }
+  const flash = state.flash;
+  state.flash = null;
+  const mine = el("section", { class: "card" },
+    el("div", { class: "card-title" }, "Pengajuan saya"),
+    data.items.length
+      ? el("ul", { class: "list" }, data.items.map((r) => {
+        const [cls, label] = REQ_STATUS[r.status];
+        return el("li", {},
+          el("div", {},
+            el("div", { class: "when" }, `${tanggal(r.date, true)} · ${r.session_name}`),
+            el("div", { class: "sub" }, `${r.kelas} · ${r.mapel}${r.time_hhmm ? ` · ${r.time_hhmm}` : ""}`),
+            r.decision_note ? el("div", { class: "sub" }, `Admin: ${r.decision_note}`) : null),
+          el("div", { class: "end" }, el("span", { class: `pill ${cls}` }, label)));
+      }))
+      : el("p", { class: "muted small" }, "Belum ada pengajuan."));
+
+  if (data.max_days <= 0) {
+    view(SAME, topbar(true), el("div", { class: "alert alert-warn" },
+      "Pengajuan absen susulan sedang dinonaktifkan admin. Hubungi admin bila Anda lupa absen."), mine);
+    return;
+  }
+
+  const dates = Array.from({ length: data.max_days + 1 }, (_, i) => shiftDate(data.today, -i));
+  const dateSel = el("select", { id: "req-date" }, dates.map((d, i) =>
+    el("option", { value: d }, `${i === 0 ? "Hari ini — " : i === 1 ? "Kemarin — " : ""}${tanggal(d, true)}`)));
+  const time = el("input", { type: "time", id: "req-time" });
+  const reason = el("textarea", { id: "req-reason", maxlength: "500", rows: "3",
+    placeholder: "mis. HP tertinggal, lupa scan setelah mengajar" });
+  let code = meta.session_defs.length === 1 ? meta.session_defs[0].code : null;
+  let kelas = null;
+  let mapel = null;
+  const msg = el("div", { "aria-live": "polite" });
+  const send = el("button", { class: "btn btn-xl", disabled: true }, icon("check"), "Kirim pengajuan");
+  const check = () => { send.disabled = !(code && kelas && mapel && reason.value.trim()); };
+  reason.addEventListener("input", check);
+  const sessions = meta.session_defs.map((d) => [d.code, `${d.name} · ${d.start_hhmm}`]);
+  const sessionChips = chipGroup("Sesi", sessions.map(([, label]) => label),
+    sessions.find(([c]) => c === code)?.[1] ?? null,
+    (label) => { code = sessions.find(([, l]) => l === label)[0]; check(); });
+
+  view(SAME, topbar(true),
+    el("h1", { class: "section-h" }, "Absen susulan"),
+    el("p", { class: "muted small" },
+      `Lupa absen? Ajukan di sini paling lambat ${data.max_days} hari setelahnya. Kehadiran baru tercatat `
+      + "(dan masuk gaji) setelah disetujui admin."),
+    flash ? el("div", { class: "alert alert-ok" }, flash) : null,
+    el("section", { class: "card" },
+      el("label", { for: "req-date" }, "Tanggal"), dateSel,
+      el("h2", { class: "section-h" }, "Sesi", el("span", { class: "sub" }, "Pilih satu")), sessionChips,
+      el("h2", { class: "section-h" }, "Kelas", el("span", { class: "sub" }, "Pilih satu")),
+      chipGroup("Kelas", meta.kelas, null, (v) => { kelas = v; check(); }),
+      el("h2", { class: "section-h" }, "Mata pelajaran", el("span", { class: "sub" }, "Pilih satu")),
+      chipGroup("Mata pelajaran", meta.mapel, null, (v) => { mapel = v; check(); }),
+      el("label", { for: "req-time" }, "Jam datang (opsional)"), time,
+      el("p", { class: "muted small" }, "Kosongkan bila datang tepat waktu. Isi bila terlambat — status telat dihitung dari jam ini."),
+      el("label", { for: "req-reason" }, "Alasan (wajib)"), reason,
+      msg, el("div", { class: "stack req-send" }, send)),
+    mine);
+
+  send.addEventListener("click", async () => {
+    busy(send, true);
+    clear(msg);
+    try {
+      await api("/api/attendance/requests", { method: "POST", body: {
+        date: dateSel.value, code, kelas, mapel, time: time.value || null, reason: reason.value.trim() } });
+      haptic([30, 60, 30]);
+      state.flash = "Pengajuan terkirim. Tunggu persetujuan admin.";
+      render();
+    } catch (err) {
+      busy(send, false);
+      haptic([20, 40, 20]);
+      msg.append(errorBox(err));
+    }
+  });
+}
+
 // --- router ---------------------------------------------------------------------
 
 const ROUTES = { "/login": pageLogin, "/": pageHome, "/scan": pageScan, "/hadir": pageCheckin, "/konfirmasi": pageConfirm,
-  "/selesai": pageDone, "/riwayat": pageHistory };
+  "/selesai": pageDone, "/riwayat": pageHistory, "/susulan": pageRequest };
 
 function render() {
   newNavigation(); // GET halaman sebelumnya dibatalkan & dibuang — tidak bisa menimpa halaman ini
