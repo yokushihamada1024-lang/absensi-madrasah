@@ -79,7 +79,7 @@ function settingsCard(s) {
         lng.value = p.lng.toFixed(6);
         circle.setLatLng(p);
       });
-      circle = window.L.circle(ll, { radius: num(radius.value) || 100, color: "#1e4fa3", weight: 2, fillOpacity: 0.15 }).addTo(map);
+      circle = window.L.circle(ll, { radius: num(radius.value) || 100, color: "#0e5e6f", weight: 2, fillOpacity: 0.15 }).addTo(map);
     } else {
       marker.setLatLng(ll);
       circle.setLatLng(ll);
