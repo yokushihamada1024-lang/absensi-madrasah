@@ -39,7 +39,7 @@ def clock() -> FakeClock:
     return c
 
 
-PG_TABLES = ["audit_log", "payslips", "attempts", "attendance_requests", "attendance", "session_instances", "rates",
+PG_TABLES = ["raport_semester", "semester", "raport", "ujian", "murajaah_pr", "setoran", "isian_umum", "modul_template", "absensi_murid", "pertemuan", "jadwal_modul", "murid", "audit_log", "payslips", "attempts", "attendance_requests", "attendance", "session_instances", "rates",
              "users", "kelas", "mapel", "session_defs", "settings"]
 
 

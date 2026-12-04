@@ -30,6 +30,7 @@ function optToggle(id, checked, label, help) {
 
 function settingsCard(s) {
   const name = input({ value: s.madrasah_name, maxlength: "120" });
+  const tahun = input({ value: s.tahun_ajaran ?? "", maxlength: "40", placeholder: "Ke-2 atau 2026/2027" });
   const lat = input({ type: "number", step: "any", value: s.lat ?? "", placeholder: "-6.175392" });
   const lng = input({ type: "number", step: "any", value: s.lng ?? "", placeholder: "106.827153" });
   const radius = input({ type: "number", min: "10", max: "5000", step: "5", value: s.radius_m });
@@ -52,7 +53,8 @@ function settingsCard(s) {
 
   const form = el("form", { class: "card" },
     cardHead("Lokasi & aturan absen", "Klik peta atau geser penanda ke titik madrasah. Lingkaran menunjukkan radius absen yang sah."),
-    field("Nama madrasah", name),
+    el("div", { class: "inline" }, field("Nama madrasah", name),
+      field("Tahun ajaran", tahun, "Tampil di kop raport sebagai “Tahun Ajaran …”; kosongkan bila tidak perlu")),
     mapEl,
     el("div", { class: "map-tools" }, gpsBtn, gpsMsg),
     el("div", { class: "inline" }, field("Latitude", lat), field("Longitude", lng), field("Radius (meter)", radius, "Default 100 m")),
@@ -141,7 +143,7 @@ function settingsCard(s) {
     busy(save, true);
     try {
       await api("/api/admin/settings", { method: "PUT", body: {
-        madrasah_name: name.value.trim(), lat: la, lng: lo, radius_m: num(radius.value), max_accuracy_m: num(acc.value),
+        madrasah_name: name.value.trim(), tahun_ajaran: tahun.value.trim(), lat: la, lng: lo, radius_m: num(radius.value), max_accuracy_m: num(acc.value),
         grace_min: num(grace.value), early_open_min: num(early.value), qr_rotate_sec: num(rotate.value),
         allow_button_checkin: btnCheckin.input.checked, auto_open_sessions: autoOpen.input.checked,
         request_max_days: num(reqDays.value) ?? 7,

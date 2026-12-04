@@ -7,16 +7,28 @@ from dataclasses import dataclass
 from datetime import date
 
 from core.models import (
+    AbsensiMurid,
     Attempt,
     Attendance,
     AttendanceRequest,
     AuditEntry,
+    IsianUmum,
+    JadwalModul,
+    ModulTemplate,
+    MurajaahPR,
+    Murid,
     NamedItem,
+    Pertemuan,
     Payslip,
+    Raport,
+    RaportSemester,
+    Semester,
     Rate,
     SessionDef,
     SessionInstance,
+    Setoran,
     Settings,
+    Ujian,
     User,
 )
 
@@ -24,7 +36,7 @@ from core.models import (
 SCHEMA: dict[str, list[str]] = {
     "settings": ["key", "value"],
     "session_defs": ["code", "name", "start_hhmm", "end_hhmm"],
-    "kelas": ["name", "active"],
+    "kelas": ["name", "active", "guru_user_id"],
     "mapel": ["name", "active"],
     "users": ["user_id", "username", "name", "role", "pin_hash", "token_version", "active", "created_at"],
     "rates": ["user_id", "rate_per_meeting", "effective_from", "set_by", "set_at"],
@@ -44,6 +56,35 @@ SCHEMA: dict[str, list[str]] = {
     "payslips": [
         "period", "user_id", "meetings", "gross", "take_home", "status", "finalized_at", "finalized_by",
         "snapshot_json",
+    ],
+    "murid": ["murid_id", "nama", "nis", "kelas", "level", "active", "created_at"],
+    "jadwal_modul": ["kelas", "code", "modul", "template_id", "active"],
+    "pertemuan": [
+        "pertemuan_id", "kelas", "date", "code", "guru_user_id", "modul", "template_id", "template_version", "mode",
+        "catatan_tajwid", "catatan_tahsin", "kelas_values_json", "created_at", "updated_at",
+    ],
+    "absensi_murid": ["pertemuan_id", "murid_id", "status", "catatan"],
+    "modul_template": ["template_id", "version", "nama", "fields_json", "active"],
+    "isian_umum": ["pertemuan_id", "murid_id", "values_json"],
+    "setoran": [
+        "pertemuan_id", "murid_id", "date", "level_snapshot", "dari_surat", "dari_ayat", "sampai_surat", "sampai_ayat",
+        "jenis", "baris", "nilai_setoran", "nilai_murajaah", "catatan",
+    ],
+    "murajaah_pr": [
+        "pr_id", "murid_id", "slot", "isi", "assigned_pertemuan_id", "status", "disetor_pertemuan_id", "disetor_baris",
+        "diganti_pertemuan_id",
+    ],
+    "ujian": [
+        "ujian_id", "murid_id", "kelas", "period", "date", "guru_user_id", "jumlah_soal", "nilai", "status",
+        "soal_json", "created_at",
+    ],
+    "raport": [
+        "period", "murid_id", "kelas", "level_awal", "level_akhir", "naik", "catatan_guru", "status", "finalized_at",
+        "finalized_by", "snapshot_json",
+    ],
+    "semester": ["semester_id", "nama", "dari", "sampai", "active", "created_at"],
+    "raport_semester": [
+        "semester_id", "murid_id", "kelas", "catatan_guru", "status", "finalized_at", "finalized_by", "snapshot_json",
     ],
     "audit_log": ["ts", "actor", "action", "entity", "entity_id", "before_json", "after_json", "reason"],
 }
@@ -214,6 +255,211 @@ class AuditRepo(ABC):
         """Terbaru lebih dulu."""
 
 
+class KelasRepo(ABC):
+    """Guru kelas (kolom kelas.guru_user_id). Daftar & status kelas tetap di MetaRepo."""
+
+    @abstractmethod
+    def guru_map(self) -> dict[str, str]:
+        """{nama kelas: user_id guru kelas}; kelas tanpa guru tidak ada di peta."""
+
+    @abstractmethod
+    def set_guru(self, kelas: str, user_id: str | None) -> None:
+        """Raise KeyError bila kelas tidak ada."""
+
+
+class MuridRepo(ABC):
+    @abstractmethod
+    def list(self, kelas: str | None = None, include_inactive: bool = True) -> list[Murid]:
+        """Urut nama."""
+
+    @abstractmethod
+    def get(self, murid_id: str) -> Murid | None: ...
+
+    @abstractmethod
+    def create(self, m: Murid) -> None: ...
+
+    @abstractmethod
+    def update(self, m: Murid) -> None: ...
+
+
+class JadwalRepo(ABC):
+    @abstractmethod
+    def list(self, kelas: str | None = None) -> list[JadwalModul]: ...
+
+    @abstractmethod
+    def get(self, kelas: str, code: str) -> JadwalModul | None: ...
+
+    @abstractmethod
+    def upsert(self, j: JadwalModul) -> None: ...
+
+
+class DuplicatePertemuanError(Exception):
+    """Sudah ada pertemuan untuk (kelas, date, code)."""
+
+
+@dataclass
+class PertemuanFilter:
+    kelas: str | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+class PertemuanRepo(ABC):
+    @abstractmethod
+    def get(self, pertemuan_id: str) -> Pertemuan | None: ...
+
+    @abstractmethod
+    def find(self, kelas: str, d: date, code: str) -> Pertemuan | None: ...
+
+    @abstractmethod
+    def get_many(self, pertemuan_ids: list[str]) -> list[Pertemuan]: ...
+
+    @abstractmethod
+    def list(self, f: PertemuanFilter | None = None) -> list[Pertemuan]:
+        """Urut tanggal, kode sesi."""
+
+    @abstractmethod
+    def create(self, p: Pertemuan) -> None:
+        """Raise DuplicatePertemuanError jika (kelas, date, code) sudah ada."""
+
+    @abstractmethod
+    def update(self, p: Pertemuan) -> None: ...
+
+
+class AbsensiMuridRepo(ABC):
+    @abstractmethod
+    def list_for(self, pertemuan_ids: list[str]) -> list[AbsensiMurid]: ...
+
+    @abstractmethod
+    def upsert_many(self, rows: list[AbsensiMurid]) -> None:
+        """Simpan sekaligus; kunci (pertemuan_id, murid_id). Tidak ada penghapusan."""
+
+
+class DuplicateTemplateError(Exception):
+    """Versi template yang sama sudah ada (dua perubahan bersamaan)."""
+
+
+class TemplateRepo(ABC):
+    @abstractmethod
+    def list(self) -> list[ModulTemplate]:
+        """Semua versi semua template, urut (template_id, version)."""
+
+    @abstractmethod
+    def add(self, t: ModulTemplate) -> None:
+        """Tambah satu versi; DuplicateTemplateError bila (template_id, version) sudah ada."""
+
+    @abstractmethod
+    def set_active(self, template_id: str, active: bool) -> None:
+        """Ubah `active` di semua versi template ini. Tidak ada penghapusan."""
+
+
+class IsianUmumRepo(ABC):
+    @abstractmethod
+    def list_for(self, pertemuan_ids: list[str]) -> list[IsianUmum]: ...
+
+    @abstractmethod
+    def upsert_many(self, rows: list[IsianUmum]) -> None:
+        """Simpan sekaligus (satu transaksi); kunci (pertemuan_id, murid_id)."""
+
+
+class SetoranRepo(ABC):
+    @abstractmethod
+    def list_for(self, pertemuan_ids: list[str]) -> list[Setoran]: ...
+
+    @abstractmethod
+    def list_for_murid(self, murid_id: str, date_from: date | None = None, date_to: date | None = None) -> list[Setoran]:
+        """Urut tanggal."""
+
+    @abstractmethod
+    def upsert_many(self, rows: list[Setoran]) -> None:
+        """Simpan sekaligus; kunci (pertemuan_id, murid_id). Tidak ada penghapusan."""
+
+
+class DuplicatePRError(Exception):
+    """Melanggar keunikan PR: >1 PR aktif per (murid, slot), atau >1 PR per (pertemuan, murid, slot)."""
+
+
+class MurajaahPRRepo(ABC):
+    @abstractmethod
+    def list_for(self, murid_ids: list[str], pertemuan_id: str | None = None) -> list[MurajaahPR]:
+        """PR milik murid-murid ini. Bila pertemuan_id diisi: hanya yang aktif/diganti (belum disetor) atau yang
+        diberikan/disetor di pertemuan itu — cukup untuk menampilkan satu pertemuan. Bila None: semua."""
+
+    @abstractmethod
+    def upsert_many(self, rows: list[MurajaahPR]) -> None:
+        """Tulis berurutan dalam satu transaksi (urutan penting untuk indeks unik PR aktif).
+        Raise DuplicatePRError bila melanggar keunikan."""
+
+
+class DuplicateUjianError(Exception):
+    """Melanggar keunikan ujian: >1 ujian final, atau >1 ujian berjalan, per (murid, periode)."""
+
+
+@dataclass
+class UjianFilter:
+    kelas: str | None = None
+    period: str | None = None
+    murid_ids: list[str] | None = None
+    status: str | None = None
+
+
+class UjianRepo(ABC):
+    @abstractmethod
+    def get(self, ujian_id: str) -> Ujian | None: ...
+
+    @abstractmethod
+    def list(self, f: UjianFilter | None = None) -> list[Ujian]:
+        """Urut waktu dibuat (lama → baru)."""
+
+    @abstractmethod
+    def create(self, u: Ujian) -> None:
+        """Raise DuplicateUjianError bila sudah ada ujian final/berjalan lain untuk (murid, periode)."""
+
+    @abstractmethod
+    def update(self, u: Ujian) -> None:
+        """Raise DuplicateUjianError bila perubahan status melanggar keunikan; KeyError bila tidak ada."""
+
+
+class RaportRepo(ABC):
+    @abstractmethod
+    def get(self, period: str, murid_id: str) -> Raport | None: ...
+
+    @abstractmethod
+    def list(self, period: str | None = None, kelas: str | None = None,
+             murid_ids: list[str] | None = None) -> list[Raport]:
+        """Urut periode, murid_id."""
+
+    @abstractmethod
+    def upsert_many(self, rows: list[Raport]) -> None:
+        """Simpan sekaligus (satu transaksi); kunci (period, murid_id). Tidak ada penghapusan."""
+
+
+class SemesterRepo(ABC):
+    @abstractmethod
+    def get(self, semester_id: str) -> Semester | None: ...
+
+    @abstractmethod
+    def list(self, include_inactive: bool = True) -> list[Semester]:
+        """Urut `dari`."""
+
+    @abstractmethod
+    def upsert(self, s: Semester) -> None: ...
+
+
+class RaportSemesterRepo(ABC):
+    @abstractmethod
+    def get(self, semester_id: str, murid_id: str) -> RaportSemester | None: ...
+
+    @abstractmethod
+    def list(self, semester_id: str | None = None, kelas: str | None = None,
+             murid_ids: list[str] | None = None) -> list[RaportSemester]:
+        """Urut semester_id, murid_id."""
+
+    @abstractmethod
+    def upsert_many(self, rows: list[RaportSemester]) -> None:
+        """Simpan sekaligus (satu transaksi); kunci (semester_id, murid_id). Tidak ada penghapusan."""
+
+
 @dataclass
 class Repository:
     settings: SettingsRepo
@@ -226,3 +472,16 @@ class Repository:
     attempts: AttemptRepo
     payslips: PayslipRepo
     audit: AuditRepo
+    kelas: KelasRepo
+    murid: MuridRepo
+    jadwal: JadwalRepo
+    pertemuan: PertemuanRepo
+    absensi_murid: AbsensiMuridRepo
+    templates: TemplateRepo
+    isian_umum: IsianUmumRepo
+    setoran: SetoranRepo
+    murajaah_pr: MurajaahPRRepo
+    ujian: UjianRepo
+    raport: RaportRepo
+    semester: SemesterRepo
+    raport_semester: RaportSemesterRepo

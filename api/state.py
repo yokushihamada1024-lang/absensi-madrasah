@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from api.config import AppConfig
 from api.ratelimit import LoginRateLimiter
 from core.attendance import AttendanceService
+from core.kelas import KelasService
 from core.repo.base import Repository
 from core.requests import RequestService
 from core.timeutil import Clock
@@ -19,4 +20,5 @@ class AppContext:
     clock: Clock
     svc: AttendanceService
     reqs: RequestService
+    kelas: KelasService
     limiter: LoginRateLimiter
