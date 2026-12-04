@@ -1,8 +1,8 @@
 // Service worker: HANYA meng-cache app shell. Tidak pernah meng-cache API (/api/*, /healthz, origin lain).
-const CACHE = "absensi-guru-shell-v6";
+const CACHE = "absensi-guru-shell-v14";
 const SHELL = [
-  "./", "index.html", "app.js", "scanner.js", "styles.css", "config.js", "manifest.webmanifest",
-  "shared/api.js", "shared/format.js", "shared/fx.js", "shared/base.css",
+  "./", "index.html", "app.js", "kelas.js", "setoran.js", "ujian.js", "dashboard.js", "raport.js", "umum.js", "scanner.js", "styles.css", "config.js", "manifest.webmanifest",
+  "shared/api.js", "shared/format.js", "shared/fx.js", "shared/quran.js", "shared/charts.js", "shared/dashboard.js", "shared/base.css",
   "shared/fonts/jakarta-latin.woff2", "shared/fonts/jakarta-latin-ext.woff2",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png",
   "vendor/qr-scanner/qr-scanner.min.js", "vendor/qr-scanner/qr-scanner-worker.min.js",

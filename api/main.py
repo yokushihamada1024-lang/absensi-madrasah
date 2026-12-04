@@ -13,9 +13,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from api.config import AppConfig
 from api.middleware import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from api.ratelimit import LoginRateLimiter
-from api.routers import admin, dev, guru
+from api.routers import admin, dev, guru, kelas_admin, kelas_guru
 from api.state import AppContext
 from core.attendance import AttendanceService
+from core.kelas import KelasService
 from core.models import AppError
 from core.repo.base import Repository
 from core.requests import RequestService
@@ -63,6 +64,7 @@ def create_app(config: AppConfig | None = None, repo: Repository | None = None, 
         clock=clock,
         svc=svc,
         reqs=RequestService(svc),
+        kelas=KelasService(repo, clock),
         limiter=LoginRateLimiter(clock),
     )
 
@@ -93,6 +95,8 @@ def create_app(config: AppConfig | None = None, repo: Repository | None = None, 
 
     app.include_router(guru.router)
     app.include_router(admin.router)
+    app.include_router(kelas_guru.router)
+    app.include_router(kelas_admin.router)
     if config.is_dev:
         app.include_router(dev.router)
 

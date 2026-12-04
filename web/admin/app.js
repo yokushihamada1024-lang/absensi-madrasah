@@ -10,6 +10,7 @@ import { pagePenggajian } from "./pages/penggajian.js";
 import { pagePengaturan } from "./pages/pengaturan.js";
 import { pageLog } from "./pages/log.js";
 import { pageSusulan } from "./pages/susulan.js";
+import { pageKelas } from "./pages/kelas.js";
 
 const TOKEN_KEY = "absensi_admin_token";
 const root = document.getElementById("app");
@@ -119,7 +120,7 @@ function pageLogin() {
 }
 
 const ROUTES = {
-  "/dashboard": pageDashboard, "/sesi": pageSesi, "/guru": pageGuru, "/absensi": pageAbsensi, "/susulan": pageSusulan,
+  "/dashboard": pageDashboard, "/sesi": pageSesi, "/guru": pageGuru, "/absensi": pageAbsensi, "/susulan": pageSusulan, "/kelas": pageKelas,
   "/penggajian": pagePenggajian, "/pengaturan": pagePengaturan, "/log": pageLog,
 };
 

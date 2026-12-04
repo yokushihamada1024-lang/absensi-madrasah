@@ -331,3 +331,144 @@ body:has(.save-bar) .banner-slow { bottom: calc(92px + env(safe-area-inset-botto
   .bars > span:nth-child(2) { transform: scaleY(.7); }
   .ripple { display: none; }
 }
+
+/* ---------- Dashboard pemantauan & grafik SVG (dipakai PWA guru dan admin) ------------------- */
+.dash { display: grid; gap: 16px; min-width: 0; }
+.dash-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dash-stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; min-width: 0; box-shadow: var(--shadow-1); }
+.dash-stat .k { font-size: .78rem; color: var(--muted); font-weight: 600; }
+.dash-stat .v { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.dash-stat .v { overflow-wrap: anywhere; }
+.dash-stat .s { font-size: .78rem; color: var(--muted); }
+.dash-stat .v .dash-chip { font-size: .72rem; }
+
+.dash-chip { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .74rem; font-weight: 700; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.dash-chip-mumtaz { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-line); }
+.dash-chip-jayyid { background: var(--brand-50); color: var(--brand-700); border-color: var(--brand-100); }
+.dash-chip-maqbul { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-line); }
+.dash-chip-rasib { background: var(--err-soft); color: var(--err); border-color: var(--err-line); }
+.dash-chip-info { background: var(--accent-50); color: var(--accent-600); border-color: var(--accent-300); }
+
+.dash-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dash-board { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; min-width: 0; box-shadow: var(--shadow-1); }
+.dash-board h3 { font-size: .86rem; margin: 0 0 8px; color: var(--brand-700); }
+.dash-board ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dash-board li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto; gap: 6px; align-items: baseline; font-size: .9rem; }
+.dash-board .rk { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.dash-board .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-board .nm small { color: var(--muted); }
+.dash-board .val { font-weight: 800; font-variant-numeric: tabular-nums; }
+.dash-board .none { color: var(--muted); font-size: .85rem; }
+
+.dash-podium { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin: 0; padding: 10px 14px; background: var(--brand-50); border: 1px solid var(--brand-100); border-radius: var(--r-md); }
+.dash-podium b { font-variant-numeric: tabular-nums; }
+.dash-podium .lead { font-weight: 800; color: var(--brand-700); }
+
+.dash-note { margin: 0; font-size: .82rem; color: var(--muted); }
+
+.dash-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.dash-table th, .dash-table td { padding: 10px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.dash-table th { font-size: .74rem; font-weight: 700; color: var(--muted); background: var(--surface-2); white-space: nowrap; padding: 0; }
+.dash-table th .sort { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 10px 12px; cursor: pointer; font: inherit; color: inherit; }
+.dash-table th .sort:hover { color: var(--brand-700); }
+.dash-table th .sort:focus-visible { box-shadow: var(--ring); border-radius: 6px; }
+.dash-table th[aria-sort="ascending"] .sort::after { content: "▲"; font-size: .6rem; }
+.dash-table th[aria-sort="descending"] .sort::after { content: "▼"; font-size: .6rem; }
+.dash-table th, .dash-table td { font-variant-numeric: tabular-nums; }
+.dash-table tbody tr.dash-row { cursor: pointer; }
+.dash-table tbody tr.dash-row:hover td { background: var(--hover-row); }
+.dash-table tbody tr.dash-row:focus-visible { outline: none; }
+.dash-table tbody tr.dash-row:focus-visible td { background: var(--brand-50); }
+.dash-table .num { text-align: right; }
+.dash-table .nm-btn { all: unset; cursor: pointer; font-weight: 800; color: var(--ink); }
+.dash-table .nm-btn:focus-visible { box-shadow: var(--ring); border-radius: 4px; }
+.dash-table .sub { display: block; font-size: .75rem; color: var(--muted); font-weight: 500; }
+.dash-table .naik { white-space: nowrap; font-weight: 700; }
+.dash-table .naik .why { display: block; font-size: .72rem; font-weight: 500; color: var(--muted); white-space: normal; }
+.dash-table tr.belum td { color: var(--muted); }
+.dash-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-1); }
+
+.dash-section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; box-shadow: var(--shadow-1); min-width: 0; }
+.dash-section > h3, .dash-section > h2 { font-size: 1rem; margin: 0 0 10px; }
+.dash-two { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+
+.dash-syarat { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: .86rem; }
+.dash-syarat li { display: flex; gap: 8px; align-items: baseline; }
+.dash-syarat .ok { color: var(--ok); }
+.dash-syarat .no { color: var(--err); }
+.dash-syarat .wait { color: var(--warn); }
+.dash-level { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: .9rem; }
+.dash-level li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.dash-level .when { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+
+.dash-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.dash-cal .dow { text-align: center; font-size: .7rem; font-weight: 700; color: var(--muted); padding-bottom: 2px; }
+.dash-cal .day { min-height: 46px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 4px; font-size: .72rem; color: var(--muted); background: var(--surface-2); display: flex; flex-direction: column; gap: 2px; }
+.dash-cal .day.blank { border: 0; background: none; }
+.dash-cal .day b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.dash-cal .st { display: inline-block; align-self: flex-start; min-width: 1.5em; padding: 0 5px; text-align: center; border-radius: 6px; font-weight: 800; font-size: .72rem; color: var(--ink); background: var(--line); }
+.dash-cal .st.H { background: var(--ok-soft); color: var(--ok); }
+.dash-cal .st.S { background: var(--brand-50); color: var(--brand-700); }
+.dash-cal .st.I { background: var(--warn-soft); color: var(--warn); }
+.dash-cal .st.A { background: var(--err-soft); color: var(--err); }
+.dash-cal .st.T { background: var(--accent-50); color: var(--accent-600); } /* tajwid: penanda mode */
+.dash-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; font-size: .75rem; color: var(--muted); }
+
+/* Papan peringkat lintas kelas (admin) */
+.dash-lintas { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.dash-lintas .dash-board li { grid-template-columns: 1.6em minmax(0, 1fr) auto; }
+
+@media (min-width: 640px) {
+  .dash-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dash-boards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .dash-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dash-two { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+
+/* HP & tablet kecil: tabel peringkat menjadi kartu per murid */
+@media (max-width: 899px) {
+  .dash-scroll { background: none; border: 0; box-shadow: none; overflow: visible; }
+  .dash-table, .dash-table tbody { display: block; }
+  .dash-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dash-table tr.dash-row { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto; gap: 4px 10px; margin: 0 0 10px; padding: 12px 14px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-1); }
+  .dash-table td { display: block; padding: 0; border: 0; min-width: 0; }
+  .dash-table td.c-rk { grid-column: 1; grid-row: 1; font-size: 1.1rem; font-weight: 800; color: var(--brand-700); align-self: center; }
+  .dash-table td.c-nm { grid-column: 2; grid-row: 1; align-self: center; font-size: 1.02rem; }
+  .dash-table td.c-ov { grid-column: 3; grid-row: 1; text-align: right; font-weight: 800; font-size: 1.1rem; align-self: center; }
+  .dash-table td.c-lv, .dash-table td.c-hd, .dash-table td.c-uj, .dash-table td.c-zy, .dash-table td.c-mr, .dash-table td.c-nk { grid-column: 2 / -1; display: flex; justify-content: space-between; gap: 10px; }
+  .dash-table td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .8rem; font-weight: 600; }
+  .dash-table td.c-lv { margin-top: 4px; padding-top: 8px; border-top: 1px dashed var(--line); }
+  .dash-table td .sub, .dash-table .naik .why { display: inline; margin-left: 6px; }
+  .dash-table td.c-nk { text-align: right; }
+}
+
+/* Grafik SVG: warna & huruf lewat kelas (CSP melarang style inline) */
+.ch-fig { margin: 0; min-width: 0; }
+.ch { display: block; width: 100%; height: auto; max-height: 320px; overflow: visible; }
+.ch-grid { stroke: var(--line); stroke-width: 1; }
+.ch-mark { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; opacity: .8; }
+.ch-axis { fill: var(--muted); font-size: 10px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.ch-val { fill: var(--ink); font-size: 10.5px; font-weight: 700; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.ch-name { font-size: 11px; }
+.ch-track { fill: var(--surface-2); }
+.ch-line { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.ch-dot { fill: var(--surface); stroke: currentColor; stroke-width: 2; }
+.ch-bar { fill: var(--brand); }
+.ch-bar.warn { fill: var(--warn); }
+.ch-bar.ok { fill: var(--ok); }
+.ch-s0 { color: var(--brand); }
+.ch-s1 { color: var(--accent); }
+.ch-s2 { color: var(--ok); }
+.ch-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 0; list-style: none; font-size: .78rem; color: var(--muted); }
+.ch-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.ch-sw { width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
+
+/* Dashboard modul umum (tahap 6) */
+.dash-h { font-size: 1.05rem; margin: 8px 0 0; }
+.dash-table tbody tr.dash-row.static { cursor: default; }
+.dash-table.dash-umum th .sort { cursor: default; }
+.dash-table.dash-umum th .sort:hover { color: inherit; }
+.dash-table.dash-umum th .sort::after { content: none !important; }

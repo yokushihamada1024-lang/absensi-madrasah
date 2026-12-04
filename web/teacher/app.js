@@ -4,12 +4,15 @@ import { clear, el, hhmm, periode, periodNow, rupiah, shiftPeriod, statusText, t
   wibParts } from "./shared/format.js";
 import { bars, busy, countUp, dismissBoot, enter, haptic, icon, installRipple, khatam, loadingBlock } from "./shared/fx.js";
 import { CameraError, geoErrorKind, getPosition, startScanner, watchPosition } from "./scanner.js";
+import { createKelasPages } from "./kelas.js";
+import { createUjianPages } from "./ujian.js";
 
 const TOKEN_KEY = "absensi_guru_token";
 const LAST_CHOICE_KEY = "absensi_guru_last";
 const SCAN_KEY = "absensi_guru_scan";
 
 const root = document.getElementById("app");
+const side = document.getElementById("side");
 const slowBanner = document.getElementById("slow-banner");
 const netBanner = document.getElementById("net-banner");
 
@@ -77,8 +80,37 @@ window.addEventListener("online", updateOnline);
 window.addEventListener("offline", updateOnline);
 
 async function ensureUser() {
-  if (!state.user) state.user = await api("/api/me");
+  if (!state.user) { state.user = await api("/api/me"); renderSide(); }
   return state.user;
+}
+
+// Sidebar: hanya tampil di layar ≥1024px (CSS) dan setelah login.
+const SIDE_LINKS = [
+  ["/", "qr", "Absen Saya", ["/", "/scan", "/hadir", "/konfirmasi", "/selesai", "/riwayat"]],
+  ["/kelas", "book", "Kelas Saya", ["/kelas", "/pertemuan", "/murid"]],
+  ["/dashboard", "chart", "Dashboard", ["/dashboard"]],
+  ["/ujian", "exam", "Ujian", ["/ujian"]],
+  ["/raport", "file", "Raport", ["/raport", "/raport-semester"]],
+  ["/susulan", "edit", "Absen susulan", ["/susulan"]],
+];
+const WIDE_PATHS = new Set(["/kelas", "/pertemuan", "/murid", "/ujian", "/dashboard", "/raport", "/raport-semester"]);
+
+function currentPath() {
+  return (location.hash.slice(1) || "/").split("?")[0];
+}
+
+function renderSide() {
+  const path = currentPath();
+  side.hidden = !getToken() || path === "/login";
+  if (side.hidden) return;
+  clear(side).append(
+    el("div", { class: "side-brand" }, khatam("mark"), el("span", {}, "Absensi Guru")),
+    el("nav", { class: "side-nav", "aria-label": "Menu utama" }, SIDE_LINKS.map(([to, ico, label, paths]) =>
+      el("a", { href: "#" + to, class: paths.includes(path) ? "active" : null,
+        "aria-current": paths.includes(path) ? "page" : null }, icon(ico), label))),
+    el("div", { class: "side-foot" },
+      el("div", { class: "who" }, state.user ? state.user.name : ""),
+      el("button", { class: "btn btn-link", onclick: logout }, icon("logout"), "Keluar")));
 }
 
 async function ensureMeta() {
@@ -345,6 +377,7 @@ async function pageHome() {
           ? el("div", { class: "dates" }, s.dates.map((d) => el("span", { class: "date-chip" }, tanggalPendek(d))))
           : el("p", { class: "muted small" }, "Belum ada kehadiran bulan ini.")),
       el("button", { class: "btn btn-ghost", onclick: () => go("/riwayat") }, icon("history"), "Lihat riwayat"),
+      el("button", { class: "btn btn-ghost", onclick: () => go("/kelas") }, icon("book"), "Kelas Saya"),
       s.request_max_days > 0
         ? el("button", { class: "btn btn-ghost", onclick: () => go("/susulan") }, icon("edit"), "Lupa absen? Ajukan susulan")
         : null,
@@ -943,15 +976,25 @@ async function pageRequest() {
 
 // --- router ---------------------------------------------------------------------
 
+const kelasPages = createKelasPages({ view, SAME, go, errorBox, loading, emptyState, state, render: () => render() });
+
+const ujianPage = createUjianPages({ view, SAME, go, errorBox, loading, emptyState, state });
+
 const ROUTES = { "/login": pageLogin, "/": pageHome, "/scan": pageScan, "/hadir": pageCheckin, "/konfirmasi": pageConfirm,
-  "/selesai": pageDone, "/riwayat": pageHistory, "/susulan": pageRequest };
+  "/selesai": pageDone, "/riwayat": pageHistory, "/susulan": pageRequest,
+  "/kelas": kelasPages.pageKelas, "/pertemuan": kelasPages.pagePertemuan, "/murid": kelasPages.pageMurid, "/ujian": ujianPage,
+  "/dashboard": kelasPages.pageDashboard, "/raport": kelasPages.pageRaport,
+  "/raport-semester": kelasPages.pageRaportSemester };
 
 function render() {
   newNavigation(); // GET halaman sebelumnya dibatalkan & dibuang — tidak bisa menimpa halaman ini
   state.onRevalidated = null;
-  const path = (location.hash.slice(1) || "/").split("?")[0];
+  const path = currentPath();
   if (!getToken() && path !== "/login") { go("/login"); return; }
   if (getToken() && path === "/login") { go("/"); return; }
+  root.classList.toggle("wide", WIDE_PATHS.has(path));
+  renderSide();
+  if (getToken() && !state.user) ensureUser().catch(() => {}); // nama guru di sidebar juga saat halaman kelas dibuka langsung
   (ROUTES[path] || pageHome)();
 }
 

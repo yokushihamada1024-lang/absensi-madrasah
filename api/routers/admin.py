@@ -203,7 +203,7 @@ def put_settings(body: SettingsIn, admin: User = Depends(require_admin), c: AppC
     if (body.lat is None) != (body.lng is None):
         raise AppError("VALIDATION_ERROR", "Latitude dan longitude harus diisi berdua.", 422)
     before = c.repo.settings.get()
-    new = Settings(**body.model_dump(), timezone="Asia/Jakarta")
+    new = Settings(**{**body.model_dump(), "tahun_ajaran": body.tahun_ajaran.strip()}, timezone="Asia/Jakarta")
     c.repo.settings.save(new)
     audit.record(c.repo, c.clock(), admin.user_id, "settings.update", "settings", "settings", before, new)
     return new.model_dump()

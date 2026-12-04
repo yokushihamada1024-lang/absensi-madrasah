@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -11,6 +12,13 @@ Role = Literal["admin", "guru"]
 Status = Literal["on_time", "late"]
 Source = Literal["scan", "manual", "button"]  # button = konfirmasi tanpa QR (fallback)
 RequestStatus = Literal["pending", "approved", "rejected"]
+Modul = Literal["tahfidz", "template"]  # modul sesi di jadwal_modul; 'template' = modul umum (tahap 6)
+ModePertemuan = Literal["setoran", "tajwid", "umum"]
+StatusMurid = Literal["H", "S", "I", "A"]  # Hadir, Sakit, Izin, Alpa
+JenisSetoran = Literal["ziyadah", "ulang"]  # ulang = setoran ulang hafalan lama (nilainya masuk murajaah)
+Predikat = Literal["mumtaz", "jayyid", "maqbul", "rasib"]
+StatusPR = Literal["aktif", "disetor", "diganti", "batal"]
+StatusUjian = Literal["berjalan", "final", "dibatalkan"]
 
 
 class AppError(Exception):
@@ -26,6 +34,7 @@ class AppError(Exception):
 
 class Settings(BaseModel):
     madrasah_name: str = "Madrasah"
+    tahun_ajaran: str = ""  # teks bebas di kop raport, mis. "Ke-2" atau "2026/2027"; kosong = tidak ditampilkan
     lat: float | None = None
     lng: float | None = None
     radius_m: float = Field(100, gt=0, le=5000)
@@ -186,3 +195,170 @@ class AuditEntry(BaseModel):
     before_json: str = ""
     after_json: str = ""
     reason: str = ""
+
+
+class Murid(BaseModel):
+    murid_id: str
+    nama: str
+    nis: str = ""
+    kelas: str
+    level: int = Field(1, ge=1, le=15)  # level tahfidz 1–15
+    active: bool = True
+    created_at: datetime
+
+
+class JadwalModul(BaseModel):
+    """Pemetaan (kelas, kode sesi) → modul. Tidak dihapus; nonaktif lewat active=False."""
+
+    kelas: str
+    code: str
+    modul: Modul
+    template_id: str | None = None  # dipakai tahap 6
+    active: bool = True
+
+
+class Pertemuan(BaseModel):
+    """Wadah semua isian satu (kelas, tanggal, sesi)."""
+
+    pertemuan_id: str
+    kelas: str
+    date: date
+    code: str
+    guru_user_id: str
+    modul: Modul
+    template_id: str | None = None
+    template_version: int | None = None
+    mode: ModePertemuan = "setoran"
+    catatan_tajwid: str = ""
+    catatan_tahsin: str = ""
+    kelas_values_json: str = ""
+    created_at: datetime
+    updated_at: datetime
+
+
+class AbsensiMurid(BaseModel):
+    pertemuan_id: str
+    murid_id: str
+    status: StatusMurid
+    catatan: str = ""
+
+
+class ModulTemplate(BaseModel):
+    """Satu VERSI template modul umum (blueprint §4, §7). Mengubah template menambah baris versi baru; isian lama tetap
+    memakai versi saat diisi (`Pertemuan.template_version`). `active` sama di semua versi satu template."""
+
+    template_id: str
+    version: int = Field(ge=1)
+    nama: str
+    fields_json: str  # daftar kolom (core/template.py)
+    active: bool = True
+
+
+class IsianUmum(BaseModel):
+    """Isian kolom per murid satu pertemuan modul umum; `values_json` kosong = tidak ada isian."""
+
+    pertemuan_id: str
+    murid_id: str
+    values_json: str = ""
+
+
+class Setoran(BaseModel):
+    """Input mentah guru untuk satu murid di satu pertemuan setoran (blueprint §3.1, §7).
+
+    Nilai efektif (auto-Maqbul/konversi) tidak disimpan: selalu dihitung core/tahfidz.py dari baris-baris ini.
+    """
+
+    pertemuan_id: str
+    murid_id: str
+    date: date
+    level_snapshot: int  # level murid saat setoran pertama kali diisi = minimal baris
+    dari_surat: int | None = None
+    dari_ayat: int | None = None
+    sampai_surat: int | None = None
+    sampai_ayat: int | None = None
+    jenis: JenisSetoran = "ziyadah"
+    baris: int = Field(0, ge=0)  # total baris (juz×300 + lembar×30 + halaman×15 + baris)
+    nilai_setoran: Predikat | None = None  # ziyadah → rata ziyadah; ulang → rata murajaah
+    nilai_murajaah: Predikat | None = None  # nilai gabungan PR1–3
+    catatan: str = ""
+
+
+class MurajaahPR(BaseModel):
+    """Satu PR murajaah (slot 1–3) yang diberikan di pertemuan `assigned_pertemuan_id` (blueprint §3.4).
+
+    Yang diisi guru: isi, slot, setoran (disetor_*), dan batal. Status aktif/diganti diturunkan ulang oleh
+    core/tahfidz.py::derive_pr_status setiap kali PR murid berubah, lalu disimpan.
+    """
+
+    pr_id: str
+    murid_id: str
+    slot: int = Field(ge=1, le=3)
+    isi: str
+    assigned_pertemuan_id: str
+    status: StatusPR = "aktif"
+    disetor_pertemuan_id: str | None = None
+    disetor_baris: int | None = Field(default=None, ge=0)  # total baris PR ini saat disetor
+    diganti_pertemuan_id: str | None = None  # pertemuan tempat PR ini digantikan PR baru (status diganti)
+
+
+class Ujian(BaseModel):
+    """Ujian akhir bulan satu murid (blueprint §3.5, §7). Nilai dihitung core/ujian.py dari `soal_json`
+    (soal + urutan klik); `nilai` hanya terisi saat status final. Ujian lama tidak dihapus: status dibatalkan."""
+
+    ujian_id: str
+    murid_id: str
+    kelas: str
+    period: str  # YYYY-MM
+    date: date
+    guru_user_id: str
+    jumlah_soal: int = Field(ge=1)
+    nilai: Decimal | None = None
+    status: StatusUjian = "berjalan"
+    soal_json: str = ""
+    created_at: datetime
+
+
+class Semester(BaseModel):
+    """Rentang semester yang diatur admin (raport semester). Bulan-bulan semester = bulan kalender yang tersentuh
+    rentang `dari`–`sampai`; raport semester merangkum raport bulanan final bulan-bulan itu."""
+
+    semester_id: str
+    nama: str = Field(min_length=1, max_length=80)
+    dari: date
+    sampai: date
+    active: bool = True
+    created_at: datetime | None = None
+
+
+class RaportSemester(BaseModel):
+    """Raport semester satu murid. Sama dengan raport bulanan: draft dihitung dari raport bulanan final, final =
+    `snapshot_json` dibekukan; buka kembali oleh guru kelas/admin dengan alasan. Tidak mengubah level."""
+
+    semester_id: str
+    murid_id: str
+    kelas: str
+    catatan_guru: str = ""
+    status: Literal["draft", "final"] = "draft"
+    finalized_at: datetime | None = None
+    finalized_by: str = ""
+    snapshot_json: str = ""
+
+
+class Raport(BaseModel):
+    """Raport bulanan satu murid (blueprint §6, §7). Baris dibuat saat guru menyimpan catatan atau memfinalisasi.
+
+    Draft = dihitung langsung dari data (snapshot diabaikan). Final = `snapshot_json` dibekukan; `level_awal` →
+    `level_akhir` adalah perubahan level yang diterapkan saat finalisasi (`naik` = level benar-benar bertambah).
+    Buka kembali → status draft (snapshot lama tetap tersimpan sampai finalisasi berikutnya)."""
+
+    period: str  # YYYY-MM
+    murid_id: str
+    kelas: str
+    level_awal: int = Field(ge=1, le=15)
+    level_akhir: int = Field(ge=1, le=15)
+    naik: bool = False
+    catatan_guru: str = ""
+    status: Literal["draft", "final"] = "draft"
+    finalized_at: datetime | None = None
+    finalized_by: str = ""
+    snapshot_json: str = ""

@@ -19,34 +19,65 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from core.models import (
+    AbsensiMurid,
     AppError,
     Attempt,
     Attendance,
     AttendanceRequest,
     AuditEntry,
+    IsianUmum,
+    JadwalModul,
+    ModulTemplate,
+    MurajaahPR,
+    Murid,
     NamedItem,
+    Pertemuan,
     Payslip,
+    Raport,
+    RaportSemester,
+    Semester,
     Rate,
     SessionDef,
     SessionInstance,
+    Setoran,
     Settings,
+    Ujian,
     User,
 )
 from core.repo.base import (
+    AbsensiMuridRepo,
     AttemptRepo,
     AttendanceFilter,
     AttendanceRepo,
     AuditRepo,
     DuplicateAttendanceError,
+    DuplicatePertemuanError,
+    DuplicatePRError,
     DuplicateRequestError,
+    DuplicateUjianError,
+    DuplicateTemplateError,
+    IsianUmumRepo,
+    JadwalRepo,
+    KelasRepo,
     MetaRepo,
+    MurajaahPRRepo,
+    MuridRepo,
     PayslipRepo,
+    PertemuanFilter,
+    PertemuanRepo,
+    RaportRepo,
+    RaportSemesterRepo,
+    SemesterRepo,
+    TemplateRepo,
     RateRepo,
     Repository,
     RequestFilter,
     RequestRepo,
     SessionRepo,
+    SetoranRepo,
     SettingsRepo,
+    UjianFilter,
+    UjianRepo,
     UserRepo,
 )
 from core.repo.tables import from_row, to_row
@@ -390,6 +421,341 @@ class PgAuditRepo(_R, AuditRepo):
         return [_model(AuditEntry, r) for r in rows]
 
 
+class PgKelasRepo(_R, KelasRepo):
+    def guru_map(self) -> dict[str, str]:
+        rows = self.db.all(f"select name, guru_user_id from {S}.kelas where guru_user_id is not null")
+        return {r["name"]: r["guru_user_id"] for r in rows}
+
+    def set_guru(self, kelas: str, user_id: str | None) -> None:
+        n = self.db.run(f"update {S}.kelas set guru_user_id = %s where name = %s", (user_id or None, kelas))
+        if n != 1:
+            raise KeyError(kelas)
+
+
+class PgMuridRepo(_R, MuridRepo):
+    COLS = _cols(Murid)
+
+    def list(self, kelas: str | None = None, include_inactive: bool = True) -> list[Murid]:
+        where, params = [], []
+        if kelas is not None:
+            where.append("kelas = %s")
+            params.append(kelas)
+        if not include_inactive:
+            where.append("active")
+        sql = f"select * from {S}.murid" + (" where " + " and ".join(where) if where else "")
+        return [_model(Murid, r) for r in self.db.all(sql + " order by lower(nama), murid_id", params)]
+
+    def get(self, murid_id: str) -> Murid | None:
+        r = self.db.one(f"select * from {S}.murid where murid_id = %s", (murid_id,))
+        return _model(Murid, r) if r else None
+
+    def create(self, m: Murid) -> None:
+        self.db.run(_insert_sql("murid", self.COLS), [getattr(m, c) for c in self.COLS])
+
+    def update(self, m: Murid) -> None:
+        cols = [c for c in self.COLS if c != "murid_id"]
+        sets = ", ".join(f"{c} = %s" for c in cols)
+        n = self.db.run(f"update {S}.murid set {sets} where murid_id = %s", [getattr(m, c) for c in cols] + [m.murid_id])
+        if n != 1:
+            raise KeyError(m.murid_id)
+
+
+class PgJadwalRepo(_R, JadwalRepo):
+    COLS = _cols(JadwalModul)
+
+    def list(self, kelas: str | None = None) -> list[JadwalModul]:
+        if kelas is None:
+            rows = self.db.all(f"select * from {S}.jadwal_modul order by kelas, code")
+        else:
+            rows = self.db.all(f"select * from {S}.jadwal_modul where kelas = %s order by code", (kelas,))
+        return [_model(JadwalModul, r) for r in rows]
+
+    def get(self, kelas: str, code: str) -> JadwalModul | None:
+        r = self.db.one(f"select * from {S}.jadwal_modul where kelas = %s and code = %s", (kelas, code))
+        return _model(JadwalModul, r) if r else None
+
+    def upsert(self, j: JadwalModul) -> None:
+        upd = ", ".join(f"{c} = excluded.{c}" for c in self.COLS if c not in ("kelas", "code"))
+        self.db.run(_insert_sql("jadwal_modul", self.COLS, f"on conflict (kelas, code) do update set {upd}"),
+                    [getattr(j, c) for c in self.COLS])
+
+
+class PgPertemuanRepo(_R, PertemuanRepo):
+    COLS = _cols(Pertemuan)
+
+    def get(self, pertemuan_id: str) -> Pertemuan | None:
+        r = self.db.one(f"select * from {S}.pertemuan where pertemuan_id = %s", (pertemuan_id,))
+        return _model(Pertemuan, r) if r else None
+
+    def find(self, kelas: str, d: date, code: str) -> Pertemuan | None:
+        r = self.db.one(f"select * from {S}.pertemuan where kelas = %s and date = %s and code = %s", (kelas, d, code))
+        return _model(Pertemuan, r) if r else None
+
+    def get_many(self, pertemuan_ids: list[str]) -> list[Pertemuan]:
+        if not pertemuan_ids:
+            return []
+        rows = self.db.all(f"select * from {S}.pertemuan where pertemuan_id = any(%s)", (list(pertemuan_ids),))
+        return [_model(Pertemuan, r) for r in rows]
+
+    def list(self, f: PertemuanFilter | None = None) -> list[Pertemuan]:
+        f = f or PertemuanFilter()
+        where, params = [], []
+        for col, op, val in (("kelas", "=", f.kelas), ("date", ">=", f.date_from), ("date", "<=", f.date_to)):
+            if val:
+                where.append(f"{col} {op} %s")
+                params.append(val)
+        sql = f"select * from {S}.pertemuan" + (" where " + " and ".join(where) if where else "")
+        return [_model(Pertemuan, r) for r in self.db.all(sql + " order by date, code, kelas", params)]
+
+    def create(self, p: Pertemuan) -> None:
+        from psycopg import errors
+
+        try:
+            self.db.run(_insert_sql("pertemuan", self.COLS), [getattr(p, c) for c in self.COLS])
+        except errors.UniqueViolation as e:
+            raise DuplicatePertemuanError(p.pertemuan_id) from e
+
+    def update(self, p: Pertemuan) -> None:
+        cols = [c for c in self.COLS if c != "pertemuan_id"]
+        sets = ", ".join(f"{c} = %s" for c in cols)
+        n = self.db.run(f"update {S}.pertemuan set {sets} where pertemuan_id = %s",
+                        [getattr(p, c) for c in cols] + [p.pertemuan_id])
+        if n != 1:
+            raise KeyError(p.pertemuan_id)
+
+
+class PgAbsensiMuridRepo(_R, AbsensiMuridRepo):
+    COLS = _cols(AbsensiMurid)
+
+    def list_for(self, pertemuan_ids: list[str]) -> list[AbsensiMurid]:
+        if not pertemuan_ids:
+            return []
+        rows = self.db.all(f"select * from {S}.absensi_murid where pertemuan_id = any(%s)", (list(pertemuan_ids),))
+        return [_model(AbsensiMurid, r) for r in rows]
+
+    def upsert_many(self, rows: list[AbsensiMurid]) -> None:
+        upd = ", ".join(f"{c} = excluded.{c}" for c in self.COLS if c not in ("pertemuan_id", "murid_id"))
+        sql = _insert_sql("absensi_murid", self.COLS, f"on conflict (pertemuan_id, murid_id) do update set {upd}")
+        with self.db.tx() as c:
+            for a in rows:
+                c.execute(sql, [getattr(a, k) for k in self.COLS])
+
+
+class PgTemplateRepo(_R, TemplateRepo):
+    COLS = _cols(ModulTemplate)
+
+    def list(self) -> list[ModulTemplate]:
+        rows = self.db.all(f"select * from {S}.modul_template order by template_id, version")
+        return [_model(ModulTemplate, r) for r in rows]
+
+    def add(self, t: ModulTemplate) -> None:
+        sql = _insert_sql("modul_template", self.COLS, "on conflict (template_id, version) do nothing")
+        if self.db.run(sql, [getattr(t, c) for c in self.COLS]) != 1:
+            raise DuplicateTemplateError(f"{t.template_id}/{t.version}")
+
+    def set_active(self, template_id: str, active: bool) -> None:
+        self.db.run(f"update {S}.modul_template set active = %s where template_id = %s", (active, template_id))
+
+
+class PgIsianUmumRepo(_R, IsianUmumRepo):
+    COLS = _cols(IsianUmum)
+
+    def list_for(self, pertemuan_ids: list[str]) -> list[IsianUmum]:
+        if not pertemuan_ids:
+            return []
+        rows = self.db.all(f"select * from {S}.isian_umum where pertemuan_id = any(%s)", (list(pertemuan_ids),))
+        return [_model(IsianUmum, r) for r in rows]
+
+    def upsert_many(self, rows: list[IsianUmum]) -> None:
+        if not rows:
+            return
+        upd = ", ".join(f"{c} = excluded.{c}" for c in self.COLS if c not in ("pertemuan_id", "murid_id"))
+        sql = _insert_sql("isian_umum", self.COLS, f"on conflict (pertemuan_id, murid_id) do update set {upd}")
+        with self.db.tx() as c:
+            for x in rows:
+                c.execute(sql, [getattr(x, k) for k in self.COLS])
+
+
+class PgSetoranRepo(_R, SetoranRepo):
+    COLS = _cols(Setoran)
+
+    def list_for(self, pertemuan_ids: list[str]) -> list[Setoran]:
+        if not pertemuan_ids:
+            return []
+        rows = self.db.all(f"select * from {S}.setoran where pertemuan_id = any(%s)", (list(pertemuan_ids),))
+        return [_model(Setoran, r) for r in rows]
+
+    def list_for_murid(self, murid_id: str, date_from: date | None = None, date_to: date | None = None) -> list[Setoran]:
+        where, params = ["murid_id = %s"], [murid_id]
+        for op, val in ((">=", date_from), ("<=", date_to)):
+            if val:
+                where.append(f"date {op} %s")
+                params.append(val)
+        rows = self.db.all(f"select * from {S}.setoran where " + " and ".join(where) + " order by date", params)
+        return [_model(Setoran, r) for r in rows]
+
+    def upsert_many(self, rows: list[Setoran]) -> None:
+        upd = ", ".join(f"{c} = excluded.{c}" for c in self.COLS if c not in ("pertemuan_id", "murid_id"))
+        sql = _insert_sql("setoran", self.COLS, f"on conflict (pertemuan_id, murid_id) do update set {upd}")
+        with self.db.tx() as c:
+            for r in rows:
+                c.execute(sql, [getattr(r, k) for k in self.COLS])
+
+
+class PgMurajaahPRRepo(_R, MurajaahPRRepo):
+    COLS = _cols(MurajaahPR)
+
+    def list_for(self, murid_ids: list[str], pertemuan_id: str | None = None) -> list[MurajaahPR]:
+        if not murid_ids:
+            return []
+        sql = f"select * from {S}.murajaah_pr where murid_id = any(%s)"
+        params: list[Any] = [list(murid_ids)]
+        if pertemuan_id is not None:
+            sql += (" and (status in ('aktif', 'diganti') or assigned_pertemuan_id = %s or disetor_pertemuan_id = %s"
+                    " or diganti_pertemuan_id = %s)")
+            params += [pertemuan_id] * 3
+        return [_model(MurajaahPR, r) for r in self.db.all(sql, params)]
+
+    def upsert_many(self, rows: list[MurajaahPR]) -> None:
+        from psycopg import errors
+
+        upd = ", ".join(f"{c} = excluded.{c}" for c in self.COLS if c != "pr_id")
+        sql = _insert_sql("murajaah_pr", self.COLS, f"on conflict (pr_id) do update set {upd}")
+        try:
+            with self.db.tx() as c:
+                for r in rows:
+                    c.execute(sql, [getattr(r, k) for k in self.COLS])
+        except errors.UniqueViolation as e:
+            raise DuplicatePRError(str(e)) from e
+
+
+class PgUjianRepo(_R, UjianRepo):
+    COLS = _cols(Ujian)
+
+    def get(self, ujian_id: str) -> Ujian | None:
+        r = self.db.one(f"select * from {S}.ujian where ujian_id = %s", (ujian_id,))
+        return _model(Ujian, r) if r else None
+
+    def list(self, f: UjianFilter | None = None) -> list[Ujian]:
+        f = f or UjianFilter()
+        if f.murid_ids is not None and not f.murid_ids:
+            return []
+        where, params = [], []
+        for col, val in (("kelas", f.kelas), ("period", f.period), ("status", f.status)):
+            if val:
+                where.append(f"{col} = %s")
+                params.append(val)
+        if f.murid_ids is not None:
+            where.append("murid_id = any(%s)")
+            params.append(list(f.murid_ids))
+        sql = f"select * from {S}.ujian" + (" where " + " and ".join(where) if where else "")
+        return [_model(Ujian, r) for r in self.db.all(sql + " order by created_at, ujian_id", params)]
+
+    def create(self, u: Ujian) -> None:
+        from psycopg import errors
+
+        try:
+            self.db.run(_insert_sql("ujian", self.COLS), [getattr(u, c) for c in self.COLS])
+        except errors.UniqueViolation as e:
+            raise DuplicateUjianError(u.ujian_id) from e
+
+    def update(self, u: Ujian) -> None:
+        from psycopg import errors
+
+        cols = [c for c in self.COLS if c != "ujian_id"]
+        sets = ", ".join(f"{c} = %s" for c in cols)
+        try:
+            n = self.db.run(f"update {S}.ujian set {sets} where ujian_id = %s",
+                            [getattr(u, c) for c in cols] + [u.ujian_id])
+        except errors.UniqueViolation as e:
+            raise DuplicateUjianError(u.ujian_id) from e
+        if n != 1:
+            raise KeyError(u.ujian_id)
+
+
+class PgRaportRepo(_R, RaportRepo):
+    COLS = _cols(Raport)
+
+    def get(self, period: str, murid_id: str) -> Raport | None:
+        r = self.db.one(f"select * from {S}.raport where period = %s and murid_id = %s", (period, murid_id))
+        return _model(Raport, r) if r else None
+
+    def list(self, period: str | None = None, kelas: str | None = None,
+             murid_ids: list[str] | None = None) -> list[Raport]:
+        if murid_ids is not None and not murid_ids:
+            return []
+        where, params = [], []
+        for col, val in (("period", period), ("kelas", kelas)):
+            if val:
+                where.append(f"{col} = %s")
+                params.append(val)
+        if murid_ids is not None:
+            where.append("murid_id = any(%s)")
+            params.append(list(murid_ids))
+        sql = f"select * from {S}.raport" + (" where " + " and ".join(where) if where else "")
+        return [_model(Raport, r) for r in self.db.all(sql + " order by period, murid_id", params)]
+
+    def upsert_many(self, rows: list[Raport]) -> None:
+        if not rows:
+            return
+        upd = ", ".join(f"{c} = excluded.{c}" for c in self.COLS if c not in ("period", "murid_id"))
+        sql = _insert_sql("raport", self.COLS, f"on conflict (period, murid_id) do update set {upd}")
+        with self.db.tx() as conn:
+            for r in rows:
+                conn.execute(sql, [getattr(r, c) for c in self.COLS])
+
+
+class PgSemesterRepo(_R, SemesterRepo):
+    COLS = _cols(Semester)
+
+    def get(self, semester_id: str) -> Semester | None:
+        r = self.db.one(f"select * from {S}.semester where semester_id = %s", (semester_id,))
+        return _model(Semester, r) if r else None
+
+    def list(self, include_inactive: bool = True) -> list[Semester]:
+        where = "" if include_inactive else " where active"
+        return [_model(Semester, r) for r in self.db.all(f"select * from {S}.semester{where} order by dari, nama")]
+
+    def upsert(self, s: Semester) -> None:
+        upd = ", ".join(f"{c} = excluded.{c}" for c in self.COLS if c != "semester_id")
+        with self.db.tx() as conn:
+            conn.execute(_insert_sql("semester", self.COLS, f"on conflict (semester_id) do update set {upd}"),
+                         [getattr(s, c) for c in self.COLS])
+
+
+class PgRaportSemesterRepo(_R, RaportSemesterRepo):
+    COLS = _cols(RaportSemester)
+
+    def get(self, semester_id: str, murid_id: str) -> RaportSemester | None:
+        r = self.db.one(f"select * from {S}.raport_semester where semester_id = %s and murid_id = %s",
+                        (semester_id, murid_id))
+        return _model(RaportSemester, r) if r else None
+
+    def list(self, semester_id: str | None = None, kelas: str | None = None,
+             murid_ids: list[str] | None = None) -> list[RaportSemester]:
+        if murid_ids is not None and not murid_ids:
+            return []
+        where, params = [], []
+        for col, val in (("semester_id", semester_id), ("kelas", kelas)):
+            if val:
+                where.append(f"{col} = %s")
+                params.append(val)
+        if murid_ids is not None:
+            where.append("murid_id = any(%s)")
+            params.append(list(murid_ids))
+        sql = f"select * from {S}.raport_semester" + (" where " + " and ".join(where) if where else "")
+        return [_model(RaportSemester, r) for r in self.db.all(sql + " order by semester_id, murid_id", params)]
+
+    def upsert_many(self, rows: list[RaportSemester]) -> None:
+        if not rows:
+            return
+        upd = ", ".join(f"{c} = excluded.{c}" for c in self.COLS if c not in ("semester_id", "murid_id"))
+        sql = _insert_sql("raport_semester", self.COLS, f"on conflict (semester_id, murid_id) do update set {upd}")
+        with self.db.tx() as conn:
+            for r in rows:
+                conn.execute(sql, [getattr(r, c) for c in self.COLS])
+
+
 def PostgresRepository(dsn: str | None = None, db: Database | None = None) -> Repository:  # noqa: N802
     db = db or Database(dsn or "")
     return Repository(
@@ -403,4 +769,17 @@ def PostgresRepository(dsn: str | None = None, db: Database | None = None) -> Re
         attempts=PgAttemptRepo(db),
         payslips=PgPayslipRepo(db),
         audit=PgAuditRepo(db),
+        kelas=PgKelasRepo(db),
+        murid=PgMuridRepo(db),
+        jadwal=PgJadwalRepo(db),
+        pertemuan=PgPertemuanRepo(db),
+        absensi_murid=PgAbsensiMuridRepo(db),
+        templates=PgTemplateRepo(db),
+        isian_umum=PgIsianUmumRepo(db),
+        setoran=PgSetoranRepo(db),
+        murajaah_pr=PgMurajaahPRRepo(db),
+        ujian=PgUjianRepo(db),
+        raport=PgRaportRepo(db),
+        semester=PgSemesterRepo(db),
+        raport_semester=PgRaportSemesterRepo(db),
     )
